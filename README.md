@@ -685,7 +685,7 @@ The allowed values for `thinkingEffort` are relative compute and latency budget 
 *   `"medium"`: Requests a moderate reasoning budget balancing reasoning depth and latency.
 *   `"high"`: Requests the highest available reasoning budget for complex math, logic, code generation, and planning tasks.
 
-Developers can check support via `LanguageModel.availability()`, set a baseline effort tier when creating a session (exposed as the read-only `session.thinkingEffort` attribute and preserved across `clone()`), and adjust effort on individual `prompt()` or `promptStreaming()` calls. Because changing whether reasoning is enabled mid-session may require rebuilding conversation state on some backends, user agents may reject toggling between `"none"` and an active effort tier (`"low"`, `"medium"`, `"high"`) on an existing session with a `NotSupportedError`:
+Developers can check support via `LanguageModel.availability()`, set a baseline effort tier when creating a session (exposed as the read-only `session.thinkingEffort` attribute and preserved across `clone()`), and adjust effort on individual `prompt()` or `promptStreaming()` calls. Because changing whether reasoning is enabled mid-session may require rebuilding conversation state on some backends, toggling between `"none"` and an active effort tier (`"low"`, `"medium"`, `"high"`) on an existing session fails with a `NotSupportedError`:
 
 ```js
 const status = await LanguageModel.availability({
@@ -718,7 +718,7 @@ When `samplingMode` is combined with thinking mode, the session's sampling confi
 
 #### Viewing intermediate thoughts
 
-By default, intermediate thoughts are hidden so applications only receive the final text response, matching the output with thinking disabled. When `expectedOutputs` includes `{ type: "thought" }`, `promptStreaming()` and `prompt()` emit structured `{ type, value }` dictionaries (following the same pattern as [Tool use](#tool-use)) so applications can render a collapsible `"Thinking..."` UI. Requesting `{ type: "thought" }` in `expectedOutputs` requires an active `thinkingEffort` (`"low"`, `"medium"`, or `"high"`); combining `{ type: "thought" }` with omitted or `"none"` `thinkingEffort` reports `"unavailable"` from `availability()` and rejects `create()` with `NotSupportedError`:
+By default, intermediate thoughts are hidden so applications only receive the final text response, matching the output with thinking disabled. When `expectedOutputs` includes `{ type: "thought" }`, `promptStreaming()` yields thought chunks as `{ type: "thought", value }` dictionaries alongside plain string text chunks, while `prompt()` resolves to an array of `{ type, value }` dictionaries (following the same pattern as [Tool use](#tool-use)) so applications can render a collapsible `"Thinking..."` UI. Requesting `{ type: "thought" }` in `expectedOutputs` requires an active `thinkingEffort` (`"low"`, `"medium"`, or `"high"`); combining `{ type: "thought" }` with omitted or `"none"` `thinkingEffort` reports `"unavailable"` from `availability()` and rejects `create()` with `NotSupportedError`:
 
 ```js
 const session = await LanguageModel.create({
@@ -729,18 +729,18 @@ const session = await LanguageModel.create({
 const stream = session.promptStreaming("Plan a 3-day itinerary for Tokyo.");
 
 for await (const chunk of stream) {
-  // Both "thought" and "text" chunks may contain Markdown; we append raw text here for simplicity.
-  if (chunk.type === "thought") {
+  // Both thought and text chunks may contain Markdown; we append raw text here for simplicity.
+  if (typeof chunk === "string") {
+    responseContainer.append(chunk);
+  } else if (chunk.type === "thought") {
     thinkingContainer.append(chunk.value);
-  } else if (chunk.type === "text") {
-    responseContainer.append(chunk.value);
   }
 }
 ```
 
 Rather than exposing model-specific token counts, user agents map each `thinkingEffort` tier to an appropriate reasoning budget for the underlying model. This budget acts as an upper bound: models stop thinking early once they reach a conclusion, or transition to the final answer if the ceiling is reached. Intermediate thoughts are omitted from persistent conversation history after each turn completes and do not permanently accumulate in `session.contextUsage`. If an application passes saved assistant messages containing `{ type: "thought", value: "..." }` blocks back into `initialPrompts`, `append()`, or `prompt()`, the user agent may ignore those historical thoughts.
 
-_Open questions include: offering an `"auto"` effort level, and designating thoughts via a separate field rather than `type: "thought"` to support non-text thoughts (e.g., images, audio, or [Tool use](#tool-use))._
+_Open questions include: offering an `"auto"` effort level, designating thoughts via a separate field rather than `type: "thought"` to support non-text thoughts (e.g., images, audio, or [Tool use](#tool-use)), and how thinking interacts with `responseConstraint` and assistant `prefix` messages._
 
 ### Session persistence and cloning
 

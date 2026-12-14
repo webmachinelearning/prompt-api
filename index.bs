@@ -337,7 +337,7 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
       1. Let |expectedInputs| be |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] if it [=map/exists=]; otherwise an empty [=list=].
       1. Let |expectedInputTypes| be the result of [=get the expected content types=] given |expectedInputs|.
       1. Let |initialMessages| be the result of [=validating and canonicalizing a prompt=] given |options|["{{LanguageModelCreateOptions/initialPrompts}}"], |expectedInputTypes|, and false.
-      1. Load |initialMessages| into the model's context window.
+      1. Load |initialMessages| into the model's context window. When loading |initialMessages| into the model's context window, the user agent may ignore content items whose "{{LanguageModelMessageContent/type}}" is "{{LanguageModelMessageType/thought}}".
 
     1. If |options|["{{LanguageModelCreateCoreOptions/tools}}"] is not [=list/is empty|empty=], then load |options|["{{LanguageModelCreateCoreOptions/tools}}"] into the model's context window.
 
@@ -442,6 +442,7 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
     1. [=list/Append=] |thinkingEffortAvailability| to |availabilities|.
 
   1. If |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] [=map/exists=], then [=list/for each=] |expected| of |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"]:
+    1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/thought}}", then [=iteration/continue=].
     1. If |expected|["{{LanguageModelExpected/languages}}"] [=map/exists=], then:
       1. Let |inputLanguageAvailability| be the result of [=computing language availability=] given |expected|["{{LanguageModelExpected/languages}}"] and |inputPartition|.
       1. [=list/Append=] |inputLanguageAvailability| to |availabilities|.
@@ -490,11 +491,9 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
 </div>
 
 <div algorithm>
-  The <dfn>language model thinking effort availability</dfn> given a {{LanguageModelThinkingEffort}} |effort|, is given by the following steps. They return an {{Availability}} value.
+  The <dfn>language model thinking effort availability</dfn> given a {{LanguageModelThinkingEffort}} |effort| is given by the following steps. They return an {{Availability}} value.
 
   1. [=Assert=]: this algorithm is running [=in parallel=].
-
-  1. If |effort| is "{{LanguageModelThinkingEffort/none}}", then return "{{Availability/available}}".
 
   1. If the user agent [=model availability/currently supports=] reasoning with |effort|, then return "{{Availability/available}}".
 
@@ -572,9 +571,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. Let |omitResponseConstraintInput| be |options|["{{LanguageModelPromptOptions/omitResponseConstraintInput}}"].
 
-  1. Let |thinkingEffort| be |options|["{{LanguageModelPromptOptions/thinkingEffort}}"] if it [=map/exists=]; otherwise [=this=]'s [=LanguageModel/thinking effort=].
-
-  1. If (|thinkingEffort| is "{{LanguageModelThinkingEffort/none}}" and [=this=]'s [=LanguageModel/thinking effort=] is not "{{LanguageModelThinkingEffort/none}}") or (|thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and [=this=]'s [=LanguageModel/thinking effort=] is "{{LanguageModelThinkingEffort/none}}"), then the user agent may throw a "{{NotSupportedError}}" {{DOMException}}.
+  1. Let |thinkingEffort| be the result of [=getting the thinking effort for a prompt=] given [=this=] and |options|.
 
   1. Let |hasNonTextExpectedOutput| be false.
 
@@ -599,6 +596,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
     1. Let |onChunk| be an algorithm step which takes argument |chunk| and performs the following steps:
       1. If |chunk| is a [=string=]:
+        1. If |chunk| is the empty [=string=], then return.
         1. If |thought| is not the empty [=string=]:
           1. [=list/Append=] <span style="white-space: pre-wrap">«[
               "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/thought}}",
@@ -606,29 +604,31 @@ The following are the [=event handlers=] (and their corresponding [=event handle
             ]»</span> to |contents|.
           1. Set |thought| to the empty [=string=].
         1. Set |text| to the concatenation of |text| and |chunk|.
-      1. Otherwise, if |chunk|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/thought}}":
-        1. If |text| is not the empty [=string=]:
-          1. [=list/Append=] <span style="white-space: pre-wrap">«[
-              "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/text}}",
-              "{{LanguageModelMessageContent/value}}" → |text|
-            ]»</span> to |contents|.
-          1. Set |text| to the empty [=string=].
-        1. Set |thought| to the concatenation of |thought| and |chunk|["{{LanguageModelMessageContent/value}}"].
       1. Otherwise:
         1. [=Assert=]: |chunk| is a {{LanguageModelMessageContent}}.
-        1. If |thought| is not the empty [=string=]:
-          1. [=list/Append=] <span style="white-space: pre-wrap">«[
-              "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/thought}}",
-              "{{LanguageModelMessageContent/value}}" → |thought|
-            ]»</span> to |contents|.
-          1. Set |thought| to the empty [=string=].
-        1. If |text| is not the empty [=string=]:
-          1. [=list/Append=] <span style="white-space: pre-wrap">«[
-              "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/text}}",
-              "{{LanguageModelMessageContent/value}}" → |text|
-            ]»</span> to |contents|.
-          1. Set |text| to the empty [=string=].
-        1. [=list/Append=] |chunk| to |contents|.
+        1. If |chunk|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/thought}}":
+          1. If |chunk|["{{LanguageModelMessageContent/value}}"] is the empty [=string=], then return.
+          1. If |text| is not the empty [=string=]:
+            1. [=list/Append=] <span style="white-space: pre-wrap">«[
+                "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/text}}",
+                "{{LanguageModelMessageContent/value}}" → |text|
+              ]»</span> to |contents|.
+            1. Set |text| to the empty [=string=].
+          1. Set |thought| to the concatenation of |thought| and |chunk|["{{LanguageModelMessageContent/value}}"].
+        1. Otherwise:
+          1. If |thought| is not the empty [=string=]:
+            1. [=list/Append=] <span style="white-space: pre-wrap">«[
+                "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/thought}}",
+                "{{LanguageModelMessageContent/value}}" → |thought|
+              ]»</span> to |contents|.
+            1. Set |thought| to the empty [=string=].
+          1. If |text| is not the empty [=string=]:
+            1. [=list/Append=] <span style="white-space: pre-wrap">«[
+                "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/text}}",
+                "{{LanguageModelMessageContent/value}}" → |text|
+              ]»</span> to |contents|.
+            1. Set |text| to the empty [=string=].
+          1. [=list/Append=] |chunk| to |contents|.
 
     1. Let |onDone| be an algorithm step which takes no arguments and performs the following steps:
       1. If |thought| is not the empty [=string=]:
@@ -659,9 +659,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. Let |omitResponseConstraintInput| be |options|["{{LanguageModelPromptOptions/omitResponseConstraintInput}}"].
 
-  1. Let |thinkingEffort| be |options|["{{LanguageModelPromptOptions/thinkingEffort}}"] if it [=map/exists=]; otherwise [=this=]'s [=LanguageModel/thinking effort=].
-
-  1. If (|thinkingEffort| is "{{LanguageModelThinkingEffort/none}}" and [=this=]'s [=LanguageModel/thinking effort=] is not "{{LanguageModelThinkingEffort/none}}") or (|thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and [=this=]'s [=LanguageModel/thinking effort=] is "{{LanguageModelThinkingEffort/none}}"), then the user agent may throw a "{{NotSupportedError}}" {{DOMException}}.
+  1. Let |thinkingEffort| be the result of [=getting the thinking effort for a prompt=] given [=this=] and |options|.
 
   1. Let |operation| be an algorithm step which takes arguments |chunkProduced|, |done|, |error|, and |stopProducing|, and performs the following steps:
 
@@ -670,6 +668,18 @@ The following are the [=event handlers=] (and their corresponding [=event handle
     1. If |prefillSuccess| is true, then [=generate=] given [=this=], |responseConstraint|, |thinkingEffort|, |chunkProduced|, |done|, |error|, and |stopProducing|.
 
   1. Return the result of [=getting a streaming AI model result=] given [=this=], |options|, and |operation|.
+</div>
+
+<div algorithm>
+  To <dfn>get the thinking effort for a prompt</dfn> given a {{LanguageModel}} |model| and a {{LanguageModelPromptOptions}} |options|:
+
+  1. Let |thinkingEffort| be |options|["{{LanguageModelPromptOptions/thinkingEffort}}"] if it [=map/exists=]; otherwise |model|'s [=LanguageModel/thinking effort=].
+
+  1. If |thinkingEffort| is "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is not "{{LanguageModelThinkingEffort/none}}", or if |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is "{{LanguageModelThinkingEffort/none}}", then throw a "{{NotSupportedError}}" {{DOMException}}.
+
+  1. Return |thinkingEffort|.
+
+  <p class="note">Locking whether reasoning is enabled or disabled at session creation avoids mid-session conversation state rebuilds across backends and keeps behavior interoperable. Relaxing this restriction in the future remains web-compatible.</p>
 </div>
 
 <div algorithm>
@@ -797,7 +807,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
      The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |thinkingEffort|, |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], |model|'s [=LanguageModel/tools=], and |responseConstraint| to guide the model's behavior.
 
-     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: `"none"` disables intermediate reasoning, `"low"` requests a minimal reasoning budget, `"medium"` requests a moderate reasoning budget balancing depth and latency, and `"high"` requests the highest available reasoning budget.
+     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: "{{LanguageModelThinkingEffort/none}}" disables intermediate reasoning, "{{LanguageModelThinkingEffort/low}}" requests a minimal reasoning budget, "{{LanguageModelThinkingEffort/medium}}" requests a moderate reasoning budget balancing depth and latency, and "{{LanguageModelThinkingEffort/high}}" requests the highest available reasoning budget. If the user agent does not support |thinkingEffort|, it should use the closest supported reasoning effort.
 
      The prompting process must conform to the guidance given in [[#privacy]] and [[#security]].
 
@@ -819,9 +829,11 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
       1. If |expectedOutputTypes| [=list/contains=] "{{LanguageModelMessageType/thought}}":
 
+        1. Let it be represented as a [=string=] |thoughtChunk|.
+
         1. Let |thoughtContent| be a {{LanguageModelMessageContent}} initialized with <span style="white-space: pre-wrap">«[
             "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/thought}}",
-            "{{LanguageModelMessageContent/value}}" → the thought chunk as a [=string=]
+            "{{LanguageModelMessageContent/value}}" → |thoughtChunk|
           ]»</span>.
 
         1. If |chunkProduced| is not null, perform |chunkProduced| given |thoughtContent|.
@@ -845,7 +857,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
     1. Otherwise, if the process has finished:
 
-      1. In an [=implementation-defined=] manner, update the underlying model's internal state and |model|'s [=LanguageModel/current context usage=] to include the generated response (both text and any tool calls). Intermediate thoughts should not be retained in the model's persistent conversation history or |model|'s [=LanguageModel/current context usage=].
+      1. In an [=implementation-defined=] manner, update the underlying model's internal state and |model|'s [=LanguageModel/current context usage=] to include the generated response (both text and any tool calls). The user agent should not include intermediate thoughts in the underlying model's internal state or in |model|'s [=LanguageModel/current context usage=].
 
       1. If |done| is not null, perform |done|.
 
@@ -989,6 +1001,8 @@ The following are the [=event handlers=] (and their corresponding [=event handle
       1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/text}}" and |content|["{{LanguageModelMessageContent/value}}"] is not a [=string=], then throw a {{TypeError}}.
 
       1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/thought}}" and |content|["{{LanguageModelMessageContent/value}}"] is not a [=string=], then throw a {{TypeError}}.
+
+        <p class="note">Unlike other non-text types, assistant "{{LanguageModelMessageType/thought}}" items are accepted without declaring "{{LanguageModelMessageType/thought}}" in {{LanguageModelCreateCoreOptions/expectedInputs}} so applications can replay saved assistant turns; the user agent may ignore them during [=initialize the language model|initialization=] and [=prefilling=].</p>
 
       1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/image}}", then:
 
