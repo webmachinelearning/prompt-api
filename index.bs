@@ -133,7 +133,7 @@ dictionary LanguageModelCreateCoreOptions {
 
   // The requested thinking effort for this session.
   // **EXPERIMENTAL**: Only available in experimental contexts.
-  LanguageModelThinkingEffort thinkingEffort;
+  LanguageModelThinkingEffort thinkingEffort = "none";
 
   // The expected types and languages for the session.
   sequence<LanguageModelExpected> expectedInputs;
@@ -283,13 +283,19 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
   To <dfn>validate and canonicalize language model options</dfn> given a {{LanguageModelCreateCoreOptions}} |options|, perform the following steps. They mutate |options| in place to canonicalize and deduplicate language tags, and throw an exception if any are invalid.
 
   1. If |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] [=map/exists=], then [=list/for each=] |expected| of |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"]:
+    1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/thought}}", then throw a {{TypeError}}.
     1. If |expected|["{{LanguageModelExpected/languages}}"] [=map/exists=], then [=validate and canonicalize language tags=] given |expected| and "{{LanguageModelExpected/languages}}".
 
   1. Let |hasToolCallInExpectedOutputs| be false.
 
+  1. Let |hasThoughtInExpectedOutputs| be false.
+
   1. If |options|["{{LanguageModelCreateCoreOptions/expectedOutputs}}"] [=map/exists=], then [=list/for each=] |expected| of |options|["{{LanguageModelCreateCoreOptions/expectedOutputs}}"]:
     1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/tool-call}}", then set |hasToolCallInExpectedOutputs| to true.
+    1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/thought}}", then set |hasThoughtInExpectedOutputs| to true.
     1. If |expected|["{{LanguageModelExpected/languages}}"] [=map/exists=], then [=validate and canonicalize language tags=] given |expected| and "{{LanguageModelExpected/languages}}".
+
+  1. If |hasThoughtInExpectedOutputs| is true and |options|["{{LanguageModelCreateCoreOptions/thinkingEffort}}"] is "{{LanguageModelThinkingEffort/none}}", then throw a {{TypeError}}.
 
   1. If |options|["{{LanguageModelCreateCoreOptions/tools}}"] is not [=list/is empty|empty=], then:
     1. If |hasToolCallInExpectedOutputs| is false, then throw a {{TypeError}}.
@@ -343,7 +349,7 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
       1. Let |expectedInputs| be |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] if it [=map/exists=]; otherwise an empty [=list=].
       1. Let |expectedInputTypes| be the result of [=get the expected content types=] given |expectedInputs|.
       1. Let |initialMessages| be the result of [=validating and canonicalizing a prompt=] given |options|["{{LanguageModelCreateOptions/initialPrompts}}"], |expectedInputTypes|, and false.
-      1. Load |initialMessages| into the model's context window. The user agent may ignore content items whose "{{LanguageModelMessageContent/type}}" is "{{LanguageModelMessageType/thought}}".
+      1. Load |initialMessages| into the model's context window.
 
     1. If |options|["{{LanguageModelCreateCoreOptions/tools}}"] is not [=list/is empty|empty=], then load |options|["{{LanguageModelCreateCoreOptions/tools}}"] into the model's context window.
 
@@ -399,7 +405,7 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
       :: |options|["{{LanguageModelCreateCoreOptions/samplingMode}}"] if it [=map/exists=]; otherwise null if |options|["{{LanguageModelCreateCoreOptions/topK}}"] [=map/exists=] or |options|["{{LanguageModelCreateCoreOptions/temperature}}"] [=map/exists=]; otherwise "{{LanguageModelSamplingMode/balanced}}"
 
       : [=LanguageModel/thinking effort=]
-      :: |options|["{{LanguageModelCreateCoreOptions/thinkingEffort}}"] if it [=map/exists=]; otherwise "{{LanguageModelThinkingEffort/none}}"
+      :: |options|["{{LanguageModelCreateCoreOptions/thinkingEffort}}"]
 
       : [=LanguageModel/expected inputs=]
       :: |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] if it [=map/exists=]; otherwise an empty [=list=]
@@ -441,14 +447,13 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
 
   1. Let |outputPartition| be the result of [=getting the language availabilities partition=] given the purpose of producing language model output in that language.
 
-  1. Let |thinkingEffort| be |options|["{{LanguageModelCreateCoreOptions/thinkingEffort}}"] if it [=map/exists=]; otherwise "{{LanguageModelThinkingEffort/none}}".
+  1. Let |thinkingEffort| be |options|["{{LanguageModelCreateCoreOptions/thinkingEffort}}"].
 
   1. If |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}", then:
     1. Let |thinkingEffortAvailability| be the [=language model thinking effort availability=] given |thinkingEffort|.
     1. [=list/Append=] |thinkingEffortAvailability| to |availabilities|.
 
   1. If |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] [=map/exists=], then [=list/for each=] |expected| of |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"]:
-    1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/thought}}", then [=iteration/continue=].
     1. If |expected|["{{LanguageModelExpected/languages}}"] [=map/exists=], then:
       1. Let |inputLanguageAvailability| be the result of [=computing language availability=] given |expected|["{{LanguageModelExpected/languages}}"] and |inputPartition|.
       1. [=list/Append=] |inputLanguageAvailability| to |availabilities|.
@@ -456,7 +461,6 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
     1. [=list/Append=] |inputTypeAvailability| to |availabilities|.
 
   1. If |options|["{{LanguageModelCreateCoreOptions/expectedOutputs}}"] [=map/exists=], then [=list/for each=] |expected| of |options|["{{LanguageModelCreateCoreOptions/expectedOutputs}}"]:
-    1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/thought}}" and |thinkingEffort| is "{{LanguageModelThinkingEffort/none}}", then return "{{Availability/unavailable}}".
     1. If |expected|["{{LanguageModelExpected/languages}}"] [=map/exists=], then:
       1. Let |outputLanguageAvailability| be the result of [=computing language availability=] given |expected|["{{LanguageModelExpected/languages}}"] and |outputPartition|.
       1. [=list/Append=] |outputLanguageAvailability| to |availabilities|.
@@ -577,8 +581,6 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. Let |omitResponseConstraintInput| be |options|["{{LanguageModelPromptOptions/omitResponseConstraintInput}}"].
 
-  1. Let |thinkingEffort| be the result of [=getting the thinking effort for a prompt=] given [=this=] and |options|.
-
   1. Let |hasNonTextExpectedOutput| be false.
 
   1. [=list/For each=] |expected| of [=this=]'s [=LanguageModel/expected outputs=]:
@@ -591,6 +593,10 @@ The following are the [=event handlers=] (and their corresponding [=event handle
   1. Let |thought| be the empty [=string=].
 
   1. Let |operation| be an algorithm step which takes arguments |chunkProduced|, |done|, |error|, and |stopProducing|, and performs the following steps:
+
+    1. Let |thinkingEffort| be the result of [=getting the thinking effort for a prompt=] given [=this=], |options|, and |error|.
+
+    1. If |thinkingEffort| is null, then return.
 
     1. Let |prefillSuccess| be the result of [=prefilling=] given [=this=], |input|, |omitResponseConstraintInput|, |responseConstraint|, |error|, and |stopProducing|.
 
@@ -665,9 +671,11 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. Let |omitResponseConstraintInput| be |options|["{{LanguageModelPromptOptions/omitResponseConstraintInput}}"].
 
-  1. Let |thinkingEffort| be the result of [=getting the thinking effort for a prompt=] given [=this=] and |options|.
-
   1. Let |operation| be an algorithm step which takes arguments |chunkProduced|, |done|, |error|, and |stopProducing|, and performs the following steps:
+
+    1. Let |thinkingEffort| be the result of [=getting the thinking effort for a prompt=] given [=this=], |options|, and |error|.
+
+    1. If |thinkingEffort| is null, then return.
 
     1. Let |prefillSuccess| be the result of [=prefilling=] given [=this=], |input|, |omitResponseConstraintInput|, |responseConstraint|, |error|, and |stopProducing|.
 
@@ -677,11 +685,19 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 </div>
 
 <div algorithm>
-  To <dfn>get the thinking effort for a prompt</dfn> given a {{LanguageModel}} |model| and a {{LanguageModelPromptOptions}} |options|:
+  To <dfn>get the thinking effort for a prompt</dfn> given a {{LanguageModel}} |model|, a {{LanguageModelPromptOptions}} |options|, and an algorithm-or-null |error| that takes [=error information=] and returns nothing:
+
+  1. [=Assert=]: this algorithm is running [=in parallel=].
 
   1. Let |thinkingEffort| be |options|["{{LanguageModelPromptOptions/thinkingEffort}}"] if it [=map/exists=]; otherwise |model|'s [=LanguageModel/thinking effort=].
 
-  1. If |thinkingEffort| is "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is not "{{LanguageModelThinkingEffort/none}}", or if |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is "{{LanguageModelThinkingEffort/none}}", then throw a "{{NotSupportedError}}" {{DOMException}}.
+  1. If |thinkingEffort| is "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is not "{{LanguageModelThinkingEffort/none}}", or if |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is "{{LanguageModelThinkingEffort/none}}", then:
+    1. If |error| is not null, perform |error| given a [=DOMException error information=] whose [=DOMException error information/name=] is "{{NotSupportedError}}" and whose [=DOMException error information/details=] contain appropriate detail.
+    1. Return null.
+
+  1. If |thinkingEffort| is not |model|'s [=LanguageModel/thinking effort=] and the [=language model thinking effort availability=] given |thinkingEffort| is not "{{Availability/available}}", then:
+    1. If |error| is not null, perform |error| given a [=DOMException error information=] whose [=DOMException error information/name=] is "{{NotSupportedError}}" and whose [=DOMException error information/details=] contain appropriate detail.
+    1. Return null.
 
   1. Return |thinkingEffort|.
 
@@ -778,8 +794,6 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
      The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |model|'s [=LanguageModel/thinking effort=], |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], and |model|'s [=LanguageModel/tools=] to guide how the state is updated.
 
-     When updating the model's internal state, the user agent may ignore content items whose "{{LanguageModelMessageContent/type}}" is "{{LanguageModelMessageType/thought}}".
-
      The process must conform to the guidance given in [[#privacy]] and [[#security]].
 
      If during this process |stopPrefilling| returns true, then return false.
@@ -813,7 +827,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
      The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |thinkingEffort|, |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], |model|'s [=LanguageModel/tools=], and |responseConstraint| to guide the model's behavior.
 
-     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: "{{LanguageModelThinkingEffort/none}}" disables intermediate reasoning, "{{LanguageModelThinkingEffort/low}}" requests a minimal reasoning budget, "{{LanguageModelThinkingEffort/medium}}" requests a moderate reasoning budget balancing depth and latency, and "{{LanguageModelThinkingEffort/high}}" requests the highest available reasoning budget. If |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and the user agent does not support |thinkingEffort|, it should use the closest supported reasoning effort other than "{{LanguageModelThinkingEffort/none}}".
+     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: "{{LanguageModelThinkingEffort/none}}" disables intermediate reasoning, "{{LanguageModelThinkingEffort/low}}" requests a minimal reasoning budget, "{{LanguageModelThinkingEffort/medium}}" requests a moderate reasoning budget balancing depth and latency, and "{{LanguageModelThinkingEffort/high}}" requests the highest available reasoning budget.
 
      The prompting process must conform to the guidance given in [[#privacy]] and [[#security]].
 
@@ -1000,15 +1014,11 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
       1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/tool-response}}" and |message|["{{LanguageModelMessage/role}}"] is not "{{LanguageModelMessageRole/user}}", then throw a {{TypeError}}.
 
-      1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/thought}}" and |message|["{{LanguageModelMessage/role}}"] is not "{{LanguageModelMessageRole/assistant}}", then throw a {{TypeError}}.
+      1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/thought}}", then throw a {{TypeError}}.
 
       1. If |message|["{{LanguageModelMessage/role}}"] is "{{LanguageModelMessageRole/assistant}}" and |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/image}}" or "{{LanguageModelMessageType/audio}}", then throw a "{{NotSupportedError}}" {{DOMException}}.
 
       1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/text}}" and |content|["{{LanguageModelMessageContent/value}}"] is not a [=string=], then throw a {{TypeError}}.
-
-      1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/thought}}" and |content|["{{LanguageModelMessageContent/value}}"] is not a [=string=], then throw a {{TypeError}}.
-
-        <p class="note">Unlike other non-text types, assistant "{{LanguageModelMessageType/thought}}" items are accepted without declaring "{{LanguageModelMessageType/thought}}" in {{LanguageModelCreateCoreOptions/expectedInputs}} so applications can replay saved assistant turns; the user agent may ignore them during [=initialize the language model|initialization=] and [=prefilling=].</p>
 
       1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/image}}", then:
 

@@ -712,13 +712,13 @@ if (status !== "unavailable") {
 }
 ```
 
-Per-call `thinkingEffort` overrides apply only to that turn and do not mutate `session.thinkingEffort`. `measureContextUsage()` ignores `thinkingEffort` because it measures input context usage only.
+Per-call `thinkingEffort` overrides apply only to that turn, fail with a `NotSupportedError` if the requested tier is not currently available, and do not mutate `session.thinkingEffort`. `measureContextUsage()` ignores `thinkingEffort` because it measures input context usage only.
 
 When `samplingMode` is combined with thinking mode, the session's sampling configuration applies across both reasoning and the final response. Reasoning models are typically tuned for `"balanced"` sampling, so user agents may log a console warning when thinking is enabled with a non-`"balanced"` sampling configuration.
 
 #### Viewing intermediate thoughts
 
-By default, intermediate thoughts are hidden so applications only receive the final text response, matching the output with thinking disabled. When `expectedOutputs` includes `{ type: "thought" }`, `promptStreaming()` yields thought chunks as `{ type: "thought", value }` dictionaries alongside plain string text chunks, while `prompt()` resolves to an array of `{ type, value }` dictionaries (following the same pattern as [Tool use](#tool-use)) so applications can render a collapsible `"Thinking..."` UI. Requesting `{ type: "thought" }` in `expectedOutputs` requires an active `thinkingEffort` (`"low"`, `"medium"`, or `"high"`); combining `{ type: "thought" }` with omitted or `"none"` `thinkingEffort` reports `"unavailable"` from `availability()` and rejects `create()` with `NotSupportedError`:
+By default, intermediate thoughts are hidden so applications only receive the final text response, matching the output with thinking disabled. When `expectedOutputs` includes `{ type: "thought" }`, `promptStreaming()` yields thought chunks as `{ type: "thought", value }` dictionaries alongside plain string text chunks, while `prompt()` resolves to an array of `{ type, value }` dictionaries (following the same pattern as [Tool use](#tool-use)) so applications can render a collapsible `"Thinking..."` UI. Requesting `{ type: "thought" }` in `expectedOutputs` requires an active `thinkingEffort` (`"low"`, `"medium"`, or `"high"`); combining `{ type: "thought" }` with omitted or `"none"` `thinkingEffort` rejects `availability()` and `create()` with a `TypeError`:
 
 ```js
 const session = await LanguageModel.create({
@@ -738,7 +738,7 @@ for await (const chunk of stream) {
 }
 ```
 
-Rather than exposing model-specific token counts, user agents map each `thinkingEffort` tier to an appropriate reasoning budget for the underlying model. This budget acts as an upper bound: models stop thinking early once they reach a conclusion, or transition to the final answer if the ceiling is reached. Intermediate thoughts are omitted from persistent conversation history after each turn completes and do not permanently accumulate in `session.contextUsage`. If an application passes saved assistant messages containing `{ type: "thought", value: "..." }` blocks back into `initialPrompts`, `append()`, or `prompt()`, the user agent may ignore those historical thoughts.
+Rather than exposing model-specific token counts, user agents map each `thinkingEffort` tier to an appropriate reasoning budget for the underlying model. This budget acts as an upper bound: models stop thinking early once they reach a conclusion, or transition to the final answer if the ceiling is reached. Intermediate thoughts are omitted from persistent conversation history after each turn completes and do not permanently accumulate in `session.contextUsage`. Because `"thought"` is output-only, passing `{ type: "thought" }` in `expectedInputs` or in input messages (`initialPrompts`, `append()`, `prompt()`, `promptStreaming()`, or `measureContextUsage()`) fails with a `TypeError`.
 
 #### Alternatives considered for effort control
 
