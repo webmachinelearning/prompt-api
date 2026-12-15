@@ -677,15 +677,15 @@ Error-handling behavior (only applicable in contexts where legacy parameters are
 
 Modern language models increasingly support **reasoning** (or "thinking mode"), generating an intermediate scratchpad of reasoning tokens before producing a final response. This significantly improves accuracy on math, logic, code generation, and multi-step planning, at the cost of higher latency and compute.
 
-Developers can configure this reasoning process via the `thinkingEffort` option, unlocking reasoning for complex prompts while dialing it back (or disabling it) on simple turns to save battery and latency.
+Developers can configure this reasoning process via the `thinkingEffort` option, enabling reasoning for complex tasks while tuning effort per turn to balance response quality, latency, and battery use.
 
-The allowed values for `thinkingEffort` are:
-*   `"none"` (default): No intermediate reasoning tokens are generated before the response.
-*   `"low"`: A minimal reasoning budget for straightforward multi-step tasks.
-*   `"medium"`: A moderate reasoning budget balancing accuracy and latency.
-*   `"high"`: The maximum reasoning budget for complex math, logic, code generation, and planning tasks.
+The allowed values for `thinkingEffort` are relative compute and latency budget hints mapped by each user agent to its underlying model:
+*   `"none"` (default): Disables internal reasoning so the model answers directly with the lowest latency.
+*   `"low"`: Minimal reasoning budget favoring speed and lower compute, suited for simple classification, formatting, or latency-sensitive tasks.
+*   `"medium"`: Balanced reasoning depth and latency, suited for everyday coding, planning, structured extraction, and tool use.
+*   `"high"`: Deepest available reasoning budget prioritizing accuracy over latency, suited for complex math, logic, debugging, and multi-step agentic workflows.
 
-Developers can check support via `LanguageModel.availability()`, set a baseline effort tier when creating a session, and override it on individual `prompt()` or `promptStreaming()` calls:
+Developers can check support via `LanguageModel.availability()`, set a baseline effort tier when creating a session (exposed as the read-only `session.thinkingEffort` attribute and preserved across `clone()`), and adjust effort on individual `prompt()` or `promptStreaming()` calls. Because changing whether reasoning is enabled mid-session may require rebuilding conversation state on some backends, user agents may reject toggling between `"none"` and an active effort tier (`"low"`, `"medium"`, `"high"`) on an existing session with a `NotSupportedError`:
 
 ```js
 const status = await LanguageModel.availability({
@@ -696,6 +696,7 @@ if (status !== "unavailable") {
   const session = await LanguageModel.create({
     thinkingEffort: "high",
   });
+  console.log(session.thinkingEffort); // "high"
 
   // Turn 1: Uses the session's default ("high" effort) for a complex task.
   // By default, prompt() returns only the final answer string.
@@ -703,17 +704,21 @@ if (status !== "unavailable") {
     "Write a function to find the shortest path in a weighted directed graph."
   );
 
-  // Turn 2: Override to "none" for a simple follow-up to save latency and battery.
+  // Turn 2: Override to "low" for a simpler follow-up to save latency and battery.
   const formatted = await session.prompt(
     "Add JSDoc comments to that function.",
-    { thinkingEffort: "none" }
+    { thinkingEffort: "low" }
   );
 }
 ```
 
+Per-call `thinkingEffort` overrides apply only to that turn, fail with a `NotSupportedError` if the requested tier is not currently available, and do not mutate `session.thinkingEffort`. `measureContextUsage()` ignores `thinkingEffort` because it measures input context usage only.
+
+When `samplingMode` is combined with thinking mode, the session's sampling configuration applies across both reasoning and the final response. Reasoning models are typically tuned for `"balanced"` sampling, so user agents may log a console warning when thinking is enabled with a non-`"balanced"` sampling configuration.
+
 #### Viewing intermediate thoughts
 
-By default, intermediate thoughts are hidden so applications only receive the final text response, matching the output with thinking disabled. When `expectedOutputs` includes `{ type: "thought" }`, `promptStreaming()` and `prompt()` emit structured `{ type, value }` dictionaries (following the same pattern as [Tool use](#tool-use)) so applications can render a collapsible `"Thinking..."` UI:
+By default, intermediate thoughts are hidden so applications only receive the final text response, matching the output with thinking disabled. When `expectedOutputs` includes `{ type: "thought" }`, `promptStreaming()` yields thought chunks as `{ type: "thought", value }` dictionaries alongside plain string text chunks, while `prompt()` resolves to an array of `{ type, value }` dictionaries (following the same pattern as [Tool use](#tool-use)) so applications can render a collapsible `"Thinking..."` UI. Requesting `{ type: "thought" }` in `expectedOutputs` requires an active `thinkingEffort` (`"low"`, `"medium"`, or `"high"`); combining `{ type: "thought" }` with omitted or `"none"` `thinkingEffort` rejects `availability()` and `create()` with a `TypeError`:
 
 ```js
 const session = await LanguageModel.create({
@@ -724,18 +729,24 @@ const session = await LanguageModel.create({
 const stream = session.promptStreaming("Plan a 3-day itinerary for Tokyo.");
 
 for await (const chunk of stream) {
-  // Both "thought" and "text" chunks may contain Markdown; we append raw text here for simplicity.
-  if (chunk.type === "thought") {
+  // Both thought and text chunks may contain Markdown; we append raw text here for simplicity.
+  if (typeof chunk === "string") {
+    responseContainer.append(chunk);
+  } else if (chunk.type === "thought") {
     thinkingContainer.append(chunk.value);
-  } else if (chunk.type === "text") {
-    responseContainer.append(chunk.value);
   }
 }
 ```
 
-Rather than exposing model-specific token counts, user agents map each `thinkingEffort` tier to an appropriate reasoning budget for the underlying model. This budget acts as an upper bound: models stop thinking early once they reach a conclusion, or transition to the final answer if the ceiling is reached. Following standard reasoning-model behavior, intermediate thoughts are stripped from the conversation history after each turn completes and do not permanently accumulate in `session.contextUsage`.
+Rather than exposing model-specific token counts, user agents map each `thinkingEffort` tier to an appropriate reasoning budget for the underlying model. This budget acts as an upper bound: models stop thinking early once they reach a conclusion, or transition to the final answer if the ceiling is reached. Intermediate thoughts are omitted from persistent conversation history after each turn completes and do not permanently accumulate in `session.contextUsage`. Because `"thought"` is output-only, passing `{ type: "thought" }` in `expectedInputs` or in input messages (`initialPrompts`, `append()`, `prompt()`, `promptStreaming()`, or `measureContextUsage()`) fails with a `TypeError`.
 
-_Open questions include: offering an `"auto"` effort level, designating thoughts via a separate field rather than `type: "thought"` to support non-text thoughts (e.g., images, audio, or [Tool use](#tool-use)), and whether [`samplingMode`](#configuration-of-sampling-modes) options would apply during reasoning._
+#### Alternatives considered for effort control
+
+*   **Explicit token budgets:** Model tokenizers and reasoning verbosity vary widely across models and generations, so hardcoded token counts would not generalize across user agents or model updates.
+*   **Context-window fractions:** Coupling reasoning depth to a percentage of the context window can scale poorly on larger windows and makes latency harder to reason about independently of conversation length.
+*   **Wall-clock time limits:** A fixed time cap gives predictable UI latency, but on-device hardware speeds vary by an order of magnitude across client devices (meaning the same timeout could produce deep reasoning on one device and almost none on another, and could introduce hardware-fingerprinting concerns). Categorical effort tiers are a practical cross-device compromise aligned with major model APIs.
+
+_Open questions include: offering an `"auto"` effort level, designating thoughts via a separate field rather than `type: "thought"` to support non-text thoughts (e.g., images, audio, or [Tool use](#tool-use)), and how thinking interacts with `responseConstraint` and assistant `prefix` messages._
 
 ### Session persistence and cloning
 
