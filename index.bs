@@ -691,17 +691,18 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. Let |thinkingEffort| be |options|["{{LanguageModelPromptOptions/thinkingEffort}}"] if it [=map/exists=]; otherwise |model|'s [=LanguageModel/thinking effort=].
 
-  1. If |thinkingEffort| is "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is not "{{LanguageModelThinkingEffort/none}}", or if |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is "{{LanguageModelThinkingEffort/none}}", then:
-    1. If |error| is not null, perform |error| given a [=DOMException error information=] whose [=DOMException error information/name=] is "{{NotSupportedError}}" and whose [=DOMException error information/details=] contain appropriate detail.
-    1. Return null.
+  1. If |thinkingEffort| is "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is not "{{LanguageModelThinkingEffort/none}}", or if |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and |model|'s [=LanguageModel/thinking effort=] is "{{LanguageModelThinkingEffort/none}}":
+    1. If the user agent does not support toggling reasoning on or off mid-session, then:
+      1. If |error| is not null, perform |error| given a [=DOMException error information=] whose [=DOMException error information/name=] is "{{NotSupportedError}}" and whose [=DOMException error information/details=] contain appropriate detail.
+      1. Return null.
 
-  1. If |thinkingEffort| is not |model|'s [=LanguageModel/thinking effort=] and the [=language model thinking effort availability=] given |thinkingEffort| is not "{{Availability/available}}", then:
+  1. If |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}", |thinkingEffort| is not |model|'s [=LanguageModel/thinking effort=], and the [=language model thinking effort availability=] given |thinkingEffort| is not "{{Availability/available}}", then:
     1. If |error| is not null, perform |error| given a [=DOMException error information=] whose [=DOMException error information/name=] is "{{NotSupportedError}}" and whose [=DOMException error information/details=] contain appropriate detail.
     1. Return null.
 
   1. Return |thinkingEffort|.
 
-  <p class="note">Locking whether reasoning is enabled or disabled at session creation avoids mid-session conversation state rebuilds across backends and keeps behavior interoperable. Relaxing this restriction in the future remains web-compatible.</p>
+  <p class="note">Some backends require rebuilding conversation state to toggle reasoning on or off mid-session, so user agents that do not support mid-session toggling reject switching between "{{LanguageModelThinkingEffort/none}}" and an active effort tier with a "{{NotSupportedError}}" {{DOMException}}.</p>
 </div>
 
 <div algorithm>

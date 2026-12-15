@@ -680,12 +680,12 @@ Modern language models increasingly support **reasoning** (or "thinking mode"), 
 Developers can configure this reasoning process via the `thinkingEffort` option, enabling reasoning for complex tasks while tuning effort per turn to balance response quality, latency, and battery use.
 
 The allowed values for `thinkingEffort` are relative compute and latency budget hints mapped by each user agent to its underlying model:
-*   `"none"` (default): Disables intermediate reasoning before generating the response.
-*   `"low"`: Requests a minimal reasoning budget, prioritizing lower latency for straightforward multi-step tasks.
-*   `"medium"`: Requests a moderate reasoning budget balancing reasoning depth and latency.
-*   `"high"`: Requests the highest available reasoning budget for complex math, logic, code generation, and planning tasks.
+*   `"none"` (default): Disables internal reasoning so the model answers directly with the lowest latency.
+*   `"low"`: Minimal reasoning budget favoring speed and lower compute, suited for simple classification, formatting, or latency-sensitive tasks.
+*   `"medium"`: Balanced reasoning depth and latency, suited for everyday coding, planning, structured extraction, and tool use.
+*   `"high"`: Deepest available reasoning budget prioritizing accuracy over latency, suited for complex math, logic, debugging, and multi-step agentic workflows.
 
-Developers can check support via `LanguageModel.availability()`, set a baseline effort tier when creating a session (exposed as the read-only `session.thinkingEffort` attribute and preserved across `clone()`), and adjust effort on individual `prompt()` or `promptStreaming()` calls. Because changing whether reasoning is enabled mid-session may require rebuilding conversation state on some backends, toggling between `"none"` and an active effort tier (`"low"`, `"medium"`, `"high"`) on an existing session fails with a `NotSupportedError`:
+Developers can check support via `LanguageModel.availability()`, set a baseline effort tier when creating a session (exposed as the read-only `session.thinkingEffort` attribute and preserved across `clone()`), and adjust effort on individual `prompt()` or `promptStreaming()` calls. Because changing whether reasoning is enabled mid-session may require rebuilding conversation state on some backends, user agents may reject toggling between `"none"` and an active effort tier (`"low"`, `"medium"`, `"high"`) on an existing session with a `NotSupportedError`:
 
 ```js
 const status = await LanguageModel.availability({
