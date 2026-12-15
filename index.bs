@@ -158,6 +158,7 @@ dictionary LanguageModelPromptOptions {
   // Optional per-prompt thinking effort override.
   // **EXPERIMENTAL**: Only available in experimental contexts.
   LanguageModelThinkingEffort thinkingEffort;
+
   AbortSignal signal;
 };
 
@@ -342,7 +343,7 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
       1. Let |expectedInputs| be |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] if it [=map/exists=]; otherwise an empty [=list=].
       1. Let |expectedInputTypes| be the result of [=get the expected content types=] given |expectedInputs|.
       1. Let |initialMessages| be the result of [=validating and canonicalizing a prompt=] given |options|["{{LanguageModelCreateOptions/initialPrompts}}"], |expectedInputTypes|, and false.
-      1. Load |initialMessages| into the model's context window. When loading |initialMessages| into the model's context window, the user agent may ignore content items whose "{{LanguageModelMessageContent/type}}" is "{{LanguageModelMessageType/thought}}".
+      1. Load |initialMessages| into the model's context window. The user agent may ignore content items whose "{{LanguageModelMessageContent/type}}" is "{{LanguageModelMessageType/thought}}".
 
     1. If |options|["{{LanguageModelCreateCoreOptions/tools}}"] is not [=list/is empty|empty=], then load |options|["{{LanguageModelCreateCoreOptions/tools}}"] into the model's context window.
 
@@ -812,7 +813,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
      The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |thinkingEffort|, |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], |model|'s [=LanguageModel/tools=], and |responseConstraint| to guide the model's behavior.
 
-     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: "{{LanguageModelThinkingEffort/none}}" disables intermediate reasoning, "{{LanguageModelThinkingEffort/low}}" requests a minimal reasoning budget, "{{LanguageModelThinkingEffort/medium}}" requests a moderate reasoning budget balancing depth and latency, and "{{LanguageModelThinkingEffort/high}}" requests the highest available reasoning budget. If the user agent does not support |thinkingEffort|, it should use the closest supported reasoning effort.
+     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: "{{LanguageModelThinkingEffort/none}}" disables intermediate reasoning, "{{LanguageModelThinkingEffort/low}}" requests a minimal reasoning budget, "{{LanguageModelThinkingEffort/medium}}" requests a moderate reasoning budget balancing depth and latency, and "{{LanguageModelThinkingEffort/high}}" requests the highest available reasoning budget. If |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and the user agent does not support |thinkingEffort|, it should use the closest supported reasoning effort other than "{{LanguageModelThinkingEffort/none}}".
 
      The prompting process must conform to the guidance given in [[#privacy]] and [[#security]].
 

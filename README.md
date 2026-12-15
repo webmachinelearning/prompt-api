@@ -740,6 +740,12 @@ for await (const chunk of stream) {
 
 Rather than exposing model-specific token counts, user agents map each `thinkingEffort` tier to an appropriate reasoning budget for the underlying model. This budget acts as an upper bound: models stop thinking early once they reach a conclusion, or transition to the final answer if the ceiling is reached. Intermediate thoughts are omitted from persistent conversation history after each turn completes and do not permanently accumulate in `session.contextUsage`. If an application passes saved assistant messages containing `{ type: "thought", value: "..." }` blocks back into `initialPrompts`, `append()`, or `prompt()`, the user agent may ignore those historical thoughts.
 
+#### Alternatives considered for effort control
+
+*   **Explicit token budgets:** Model tokenizers and reasoning verbosity vary widely across models and generations, so hardcoded token counts would not generalize across user agents or model updates.
+*   **Context-window fractions:** Coupling reasoning depth to a percentage of the context window can scale poorly on larger windows and makes latency harder to reason about independently of conversation length.
+*   **Wall-clock time limits:** A fixed time cap gives predictable UI latency, but on-device hardware speeds vary by an order of magnitude across client devices (meaning the same timeout could produce deep reasoning on one device and almost none on another, and could introduce hardware-fingerprinting concerns). Categorical effort tiers are a practical cross-device compromise aligned with major model APIs.
+
 _Open questions include: offering an `"auto"` effort level, designating thoughts via a separate field rather than `type: "thought"` to support non-text thoughts (e.g., images, audio, or [Tool use](#tool-use)), and how thinking interacts with `responseConstraint` and assistant `prefix` messages._
 
 ### Session persistence and cloning
