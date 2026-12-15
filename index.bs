@@ -93,6 +93,7 @@ interface LanguageModel : EventTarget {
 
   readonly attribute LanguageModelSamplingMode? samplingMode;
 
+  // The resolved thinking effort for the session.
   // **EXPERIMENTAL**: Only available in experimental contexts.
   readonly attribute LanguageModelThinkingEffort thinkingEffort;
 
@@ -130,6 +131,7 @@ dictionary LanguageModelCreateCoreOptions {
 
   LanguageModelSamplingMode samplingMode;
 
+  // The requested thinking effort for this session.
   // **EXPERIMENTAL**: Only available in experimental contexts.
   LanguageModelThinkingEffort thinkingEffort;
 
@@ -152,6 +154,8 @@ dictionary LanguageModelCreateOptions : LanguageModelCreateCoreOptions {
 dictionary LanguageModelPromptOptions {
   object responseConstraint;
   boolean omitResponseConstraintInput = false;
+
+  // Optional per-prompt thinking effort override.
   // **EXPERIMENTAL**: Only available in experimental contexts.
   LanguageModelThinkingEffort thinkingEffort;
   AbortSignal signal;
@@ -194,6 +198,7 @@ dictionary LanguageModelMessageContent {
 
 enum LanguageModelSamplingMode { "most-predictable", "predictable", "slightly-predictable", "balanced", "slightly-creative", "creative", "most-creative" };
 
+// **EXPERIMENTAL**: Only available in experimental contexts.
 enum LanguageModelThinkingEffort { "none", "low", "medium", "high" };
 
 enum LanguageModelMessageRole { "system", "user", "assistant" };
