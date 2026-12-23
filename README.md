@@ -680,7 +680,7 @@ Modern language models increasingly support **reasoning** (or "thinking mode"), 
 Developers can configure this reasoning process via the `thinkingEffort` option, enabling reasoning for complex tasks while tuning effort per turn to balance response quality, latency, and battery use.
 
 The allowed values for `thinkingEffort` are relative compute and latency budget hints mapped by each user agent to its underlying model:
-*   `"none"` (default): Disables internal reasoning so the model answers directly with the lowest latency.
+*   `"none"` (default): Skips dedicated intermediate reasoning so the model answers directly with the lowest latency.
 *   `"low"`: Minimal reasoning budget favoring speed and lower compute, suited for simple classification, formatting, or latency-sensitive tasks.
 *   `"medium"`: Balanced reasoning depth and latency, suited for everyday coding, planning, structured extraction, and tool use.
 *   `"high"`: Deepest available reasoning budget prioritizing accuracy over latency, suited for complex math, logic, debugging, and multi-step agentic workflows.
