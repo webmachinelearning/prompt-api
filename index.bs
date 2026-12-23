@@ -826,7 +826,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
      The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |thinkingEffort|, |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], |model|'s [=LanguageModel/tools=], and |responseConstraint| to guide the model's behavior.
 
-     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: "{{LanguageModelThinkingEffort/none}}" disables intermediate reasoning, "{{LanguageModelThinkingEffort/low}}" requests a minimal reasoning budget, "{{LanguageModelThinkingEffort/medium}}" requests a moderate reasoning budget balancing depth and latency, and "{{LanguageModelThinkingEffort/high}}" requests the highest available reasoning budget.
+     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: "{{LanguageModelThinkingEffort/none}}" skips dedicated intermediate reasoning, "{{LanguageModelThinkingEffort/low}}" requests a minimal reasoning budget, "{{LanguageModelThinkingEffort/medium}}" requests a moderate reasoning budget balancing depth and latency, and "{{LanguageModelThinkingEffort/high}}" requests the highest available reasoning budget.
 
      The prompting process must conform to the guidance given in [[#privacy]] and [[#security]].
 
