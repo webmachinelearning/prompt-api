@@ -685,7 +685,7 @@ The allowed values for `thinkingEffort` are relative compute and latency budget 
 *   `"medium"`: Balanced reasoning depth and latency, suited for everyday coding, planning, structured extraction, and tool use.
 *   `"high"`: Deepest available reasoning budget prioritizing accuracy over latency, suited for complex math, logic, debugging, and multi-step agentic workflows.
 
-Developers can check support via `LanguageModel.availability()`, set a baseline effort tier when creating a session (exposed as the read-only `session.thinkingEffort` attribute and preserved across `clone()`), and adjust effort on individual `prompt()` or `promptStreaming()` calls. Because changing whether reasoning is enabled mid-session may require rebuilding conversation state on some backends, user agents may reject toggling between `"none"` and an active effort tier (`"low"`, `"medium"`, `"high"`) on an existing session with a `NotSupportedError`:
+Developers can check support via `LanguageModel.availability()`, set a baseline effort tier when creating a session (exposed as the read-only `session.thinkingEffort` attribute and preserved across `clone()`), and adjust effort on individual `prompt()` or `promptStreaming()` calls. Because changing effort mid-session may require rebuilding conversation state on some backends, user agents may reject per-prompt effort changes (such as toggling between `"none"` and an active tier) with a `NotSupportedError`, and there is currently no way to detect this ahead of time:
 
 ```js
 const status = await LanguageModel.availability({
