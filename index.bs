@@ -93,6 +93,10 @@ interface LanguageModel : EventTarget {
 
   readonly attribute LanguageModelSamplingMode? samplingMode;
 
+  // The resolved baseline thinking effort for the session.
+  // **EXPERIMENTAL**: Only available in experimental contexts.
+  readonly attribute LanguageModelThinkingEffort thinkingEffort;
+
   Promise<LanguageModel> clone(optional LanguageModelCloneOptions options = {});
 };
 LanguageModel includes DestroyableModel;
@@ -127,6 +131,10 @@ dictionary LanguageModelCreateCoreOptions {
 
   LanguageModelSamplingMode samplingMode;
 
+  // The requested baseline thinking effort for this session.
+  // **EXPERIMENTAL**: Only available in experimental contexts.
+  LanguageModelThinkingEffort thinkingEffort = "none";
+
   // The expected types and languages for the session.
   sequence<LanguageModelExpected> expectedInputs;
   sequence<LanguageModelExpected> expectedOutputs;
@@ -146,6 +154,11 @@ dictionary LanguageModelCreateOptions : LanguageModelCreateCoreOptions {
 dictionary LanguageModelPromptOptions {
   object responseConstraint;
   boolean omitResponseConstraintInput = false;
+
+  // Optional per-prompt thinking effort override.
+  // **EXPERIMENTAL**: Only available in experimental contexts.
+  LanguageModelThinkingEffort thinkingEffort;
+
   AbortSignal signal;
 };
 
@@ -186,9 +199,12 @@ dictionary LanguageModelMessageContent {
 
 enum LanguageModelSamplingMode { "most-predictable", "predictable", "slightly-predictable", "balanced", "slightly-creative", "creative", "most-creative" };
 
+// **EXPERIMENTAL**: Only available in experimental contexts.
+enum LanguageModelThinkingEffort { "none", "low", "medium", "high" };
+
 enum LanguageModelMessageRole { "system", "user", "assistant" };
 
-enum LanguageModelMessageType { "text", "image", "audio", "tool-call", "tool-response" };
+enum LanguageModelMessageType { "text", "image", "audio", "tool-call", "tool-response", "thought" };
 
 typedef (
   ImageBitmapSource
@@ -267,13 +283,19 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
   To <dfn>validate and canonicalize language model options</dfn> given a {{LanguageModelCreateCoreOptions}} |options|, perform the following steps. They mutate |options| in place to canonicalize and deduplicate language tags, and throw an exception if any are invalid.
 
   1. If |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] [=map/exists=], then [=list/for each=] |expected| of |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"]:
+    1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/thought}}", then throw a {{TypeError}}.
     1. If |expected|["{{LanguageModelExpected/languages}}"] [=map/exists=], then [=validate and canonicalize language tags=] given |expected| and "{{LanguageModelExpected/languages}}".
 
   1. Let |hasToolCallInExpectedOutputs| be false.
 
+  1. Let |hasThoughtInExpectedOutputs| be false.
+
   1. If |options|["{{LanguageModelCreateCoreOptions/expectedOutputs}}"] [=map/exists=], then [=list/for each=] |expected| of |options|["{{LanguageModelCreateCoreOptions/expectedOutputs}}"]:
     1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/tool-call}}", then set |hasToolCallInExpectedOutputs| to true.
+    1. If |expected|["{{LanguageModelExpected/type}}"] is "{{LanguageModelMessageType/thought}}", then set |hasThoughtInExpectedOutputs| to true.
     1. If |expected|["{{LanguageModelExpected/languages}}"] [=map/exists=], then [=validate and canonicalize language tags=] given |expected| and "{{LanguageModelExpected/languages}}".
+
+  1. If |hasThoughtInExpectedOutputs| is true and |options|["{{LanguageModelCreateCoreOptions/thinkingEffort}}"] is "{{LanguageModelThinkingEffort/none}}", then throw a {{TypeError}}.
 
   1. If |options|["{{LanguageModelCreateCoreOptions/tools}}"] is not [=list/is empty|empty=], then:
     1. If |hasToolCallInExpectedOutputs| is false, then throw a {{TypeError}}.
@@ -382,6 +404,9 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
       : [=LanguageModel/sampling mode=]
       :: |options|["{{LanguageModelCreateCoreOptions/samplingMode}}"] if it [=map/exists=]; otherwise null if |options|["{{LanguageModelCreateCoreOptions/topK}}"] [=map/exists=] or |options|["{{LanguageModelCreateCoreOptions/temperature}}"] [=map/exists=]; otherwise "{{LanguageModelSamplingMode/balanced}}"
 
+      : [=LanguageModel/thinking effort=]
+      :: |options|["{{LanguageModelCreateCoreOptions/thinkingEffort}}"]
+
       : [=LanguageModel/expected inputs=]
       :: |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] if it [=map/exists=]; otherwise an empty [=list=]
 
@@ -421,6 +446,12 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
   1. Let |inputPartition| be the result of [=getting the language availabilities partition=] given the purpose of prompting a language model with text in that language.
 
   1. Let |outputPartition| be the result of [=getting the language availabilities partition=] given the purpose of producing language model output in that language.
+
+  1. Let |thinkingEffort| be |options|["{{LanguageModelCreateCoreOptions/thinkingEffort}}"].
+
+  1. If |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}", then:
+    1. Let |thinkingEffortAvailability| be the [=language model thinking effort availability=] given |thinkingEffort|.
+    1. [=list/Append=] |thinkingEffortAvailability| to |availabilities|.
 
   1. If |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"] [=map/exists=], then [=list/for each=] |expected| of |options|["{{LanguageModelCreateCoreOptions/expectedInputs}}"]:
     1. If |expected|["{{LanguageModelExpected/languages}}"] [=map/exists=], then:
@@ -469,6 +500,20 @@ typedef (LanguageModelToolSuccess or LanguageModelToolError) LanguageModelToolRe
   1. Otherwise, return "{{Availability/unavailable}}".
 </div>
 
+<div algorithm>
+  The <dfn>language model thinking effort availability</dfn> given a {{LanguageModelThinkingEffort}} |effort| is given by the following steps. They return an {{Availability}} value.
+
+  1. [=Assert=]: this algorithm is running [=in parallel=].
+
+  1. If the user agent [=model availability/currently supports=] reasoning with |effort|, then return "{{Availability/available}}".
+
+  1. If the user agent believes it will be able to [=model availability/support=] reasoning with |effort|, but only after finishing a download that is already ongoing, then return "{{Availability/downloading}}".
+
+  1. If the user agent believes it will be able to [=model availability/support=] reasoning with |effort|, but only after performing a not-currently-ongoing download, then return "{{Availability/downloadable}}".
+
+  1. Otherwise, return "{{Availability/unavailable}}".
+</div>
+
 <h3 id="the-languagemodel-class">The {{LanguageModel}} class</h3>
 
 Every {{LanguageModel}} has an <dfn for="LanguageModel">initial messages</dfn>, a [=list=] of {{LanguageModelMessage}}s, set during creation.
@@ -478,6 +523,8 @@ Every {{LanguageModel}} has a <dfn for="LanguageModel">top K</dfn>, an unsigned 
 Every {{LanguageModel}} has a <dfn for="LanguageModel">temperature</dfn>, a float, set during creation.
 
 Every {{LanguageModel}} has a <dfn for="LanguageModel">sampling mode</dfn>, a {{LanguageModelSamplingMode}} or null, set during creation.
+
+Every {{LanguageModel}} has a <dfn for="LanguageModel">thinking effort</dfn>, a {{LanguageModelThinkingEffort}}, set during creation.
 
 Every {{LanguageModel}} has an <dfn for="LanguageModel">expected inputs</dfn>, a [=list=] of {{LanguageModelExpected}}s, set during creation.
 
@@ -504,6 +551,8 @@ The <dfn attribute for="LanguageModel">topK</dfn> getter steps are to return [=t
 The <dfn attribute for="LanguageModel">temperature</dfn> getter steps are to return [=this=]'s [=LanguageModel/temperature=].
 
 The <dfn attribute for="LanguageModel">samplingMode</dfn> getter steps are to return [=this=]'s [=LanguageModel/sampling mode=].
+
+The <dfn attribute for="LanguageModel">thinkingEffort</dfn> getter steps are to return [=this=]'s [=LanguageModel/thinking effort=].
 
 <hr>
 
@@ -537,48 +586,53 @@ The following are the [=event handlers=] (and their corresponding [=event handle
   1. [=list/For each=] |expected| of [=this=]'s [=LanguageModel/expected outputs=]:
     1. If |expected|["{{LanguageModelExpected/type}}"] is not "{{LanguageModelMessageType/text}}", then set |hasNonTextExpectedOutput| to true.
 
-  1. Let |contents| be an empty [=list=] of {{LanguageModelMessageContent}}s.
+  1. Let |chunks| be an empty [=list=].
 
-  1. Let |text| be the empty [=string=].
+    <p class="note">This list is written to [=in parallel=], and read from the [=event loop=] after generation finishes.</p>
 
   1. Let |operation| be an algorithm step which takes arguments |chunkProduced|, |done|, |error|, and |stopProducing|, and performs the following steps:
 
-    1. Let |prefillSuccess| be the result of [=prefilling=] given [=this=], |input|, |omitResponseConstraintInput|, |responseConstraint|, |error|, and |stopProducing|.
+    1. Let |thinkingEffort| be the result of [=getting the thinking effort for a prompt=] given [=this=], |options|, and |error|.
+
+    1. If |thinkingEffort| is null, then return.
+
+    1. Let |prefillSuccess| be the result of [=prefilling=] given [=this=], |input|, |omitResponseConstraintInput|, |responseConstraint|, |thinkingEffort|, |error|, and |stopProducing|.
 
     1. If |prefillSuccess| is false, then return.
 
-    1. If |hasNonTextExpectedOutput| is false:
-      1. [=Generate=] given [=this=], |responseConstraint|, |chunkProduced|, |done|, |error|, and |stopProducing|.
-      1. Return.
+    1. Let |onChunk| be |chunkProduced|.
 
-    1. Let |onChunk| be an algorithm step which takes argument |chunk| and performs the following steps:
-      1. If |chunk| is a [=string=]:
-        1. Set |text| to the concatenation of |text| and |chunk|.
-      1. Otherwise:
-        1. [=Assert=]: |chunk| is a {{LanguageModelMessageContent}}.
-        1. If |text| is not the empty [=string=]:
-          1. [=list/Append=] <span style="white-space: pre-wrap">«[
-              "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/text}}",
-              "{{LanguageModelMessageContent/value}}" → |text|
-            ]»</span> to |contents|.
-          1. Set |text| to the empty [=string=].
-        1. [=list/Append=] |chunk| to |contents|.
+    1. If |hasNonTextExpectedOutput| is true, then set |onChunk| to an algorithm step which takes argument |chunk| and [=list/append|appends=] |chunk| to |chunks|.
 
-    1. Let |onDone| be an algorithm step which takes no arguments and performs the following steps:
-      1. If |text| is not the empty [=string=] or |contents| [=list/is empty=]:
-        1. [=list/Append=] <span style="white-space: pre-wrap">«[
-            "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/text}}",
-            "{{LanguageModelMessageContent/value}}" → |text|
-          ]»</span> to |contents|.
-      1. If |done| is not null, then perform |done|.
-
-    1. [=Generate=] given [=this=], |responseConstraint|, |onChunk|, |onDone|, |error|, and |stopProducing|.
+    1. [=Generate=] given [=this=], |responseConstraint|, |thinkingEffort|, |onChunk|, |done|, |error|, and |stopProducing|.
 
   1. Let |promise| be the result of [=getting an aggregated AI model result=] given [=this=], |options|, and |operation|.
 
   1. If |hasNonTextExpectedOutput| is false, then return |promise|.
 
-  1. Return the result of [=promise/reacting=] to |promise| with a fulfillment handler that returns |contents|.
+  1. Return the result of [=promise/reacting=] to |promise| with a fulfillment handler that performs the following steps:
+    1. Let |contents| be an empty [=list=] of {{LanguageModelMessageContent}}s.
+    1. Let |last| be null.
+    1. [=list/For each=] |item| of |chunks|:
+      1. Let |content| be |item|.
+      1. If |item| is a [=string=], then set |content| to <span style="white-space: pre-wrap">«[
+          "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/text}}",
+          "{{LanguageModelMessageContent/value}}" → |item|
+        ]»</span>.
+      1. Let |type| be |content|["{{LanguageModelMessageContent/type}}"].
+      1. If |type| is "{{LanguageModelMessageType/text}}" or "{{LanguageModelMessageType/thought}}":
+        1. Let |value| be |content|["{{LanguageModelMessageContent/value}}"].
+        1. If |value| is the empty [=string=], then [=iteration/continue=].
+        1. If |last| is not null and |last|["{{LanguageModelMessageContent/type}}"] is |type|:
+          1. Set |last|["{{LanguageModelMessageContent/value}}"] to the concatenation of |last|["{{LanguageModelMessageContent/value}}"] and |value|.
+          1. [=iteration/Continue=].
+      1. [=list/Append=] |content| to |contents|.
+      1. Set |last| to |content|.
+    1. If |contents| [=list/is empty=], then [=list/append=] <span style="white-space: pre-wrap">«[
+        "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/text}}",
+        "{{LanguageModelMessageContent/value}}" → the empty [=string=]
+      ]»</span> to |contents|.
+    1. Return |contents|.
 </div>
 
 <div algorithm>
@@ -590,11 +644,32 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. Let |operation| be an algorithm step which takes arguments |chunkProduced|, |done|, |error|, and |stopProducing|, and performs the following steps:
 
-    1. Let |prefillSuccess| be the result of [=prefilling=] given [=this=], |input|, |omitResponseConstraintInput|, |responseConstraint|, |error|, and |stopProducing|.
+    1. Let |thinkingEffort| be the result of [=getting the thinking effort for a prompt=] given [=this=], |options|, and |error|.
 
-    1. If |prefillSuccess| is true, then [=generate=] given [=this=], |responseConstraint|, |chunkProduced|, |done|, |error|, and |stopProducing|.
+    1. If |thinkingEffort| is null, then return.
+
+    1. Let |prefillSuccess| be the result of [=prefilling=] given [=this=], |input|, |omitResponseConstraintInput|, |responseConstraint|, |thinkingEffort|, |error|, and |stopProducing|.
+
+    1. If |prefillSuccess| is true, then [=generate=] given [=this=], |responseConstraint|, |thinkingEffort|, |chunkProduced|, |done|, |error|, and |stopProducing|.
 
   1. Return the result of [=getting a streaming AI model result=] given [=this=], |options|, and |operation|.
+</div>
+
+<div algorithm>
+  To <dfn>get the thinking effort for a prompt</dfn> given a {{LanguageModel}} |model|, a {{LanguageModelPromptOptions}} |options|, and an algorithm-or-null |error| that takes [=error information=] and returns nothing:
+
+  1. [=Assert=]: this algorithm is running [=in parallel=].
+
+  1. Let |thinkingEffort| be |options|["{{LanguageModelPromptOptions/thinkingEffort}}"] if it [=map/exists=]; otherwise |model|'s [=LanguageModel/thinking effort=].
+
+  1. If |thinkingEffort| is not |model|'s [=LanguageModel/thinking effort=]:
+    1. If the user agent does not support changing the [=LanguageModel/thinking effort=] from |model|'s [=LanguageModel/thinking effort=] to |thinkingEffort| on an existing session, or if |thinkingEffort| is not "{{LanguageModelThinkingEffort/none}}" and the [=language model thinking effort availability=] given |thinkingEffort| is not "{{Availability/available}}", then:
+      1. If |error| is not null, perform |error| given a [=DOMException error information=] whose [=DOMException error information/name=] is "{{NotSupportedError}}" and whose [=DOMException error information/details=] contain appropriate detail.
+      1. Return null.
+
+  1. Return |thinkingEffort|.
+
+  <p class="note">Some backends require rebuilding conversation state or invalidating prompt caches when changing reasoning effort mid-session, so user agents may reject per-prompt effort changes (such as toggling between "{{LanguageModelThinkingEffort/none}}" and an active effort tier) with a "{{NotSupportedError}}" {{DOMException}}.</p>
 </div>
 
 <div algorithm>
@@ -604,7 +679,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
     <p class="note">|chunkProduced| is never called because the [=prefilling=] algorithm does not generate chunks.</p>
 
-    1. Let |prefillSuccess| be the result of [=prefilling=] given [=this=], |input|, false, null, |error|, and |stopProducing|.
+    1. Let |prefillSuccess| be the result of [=prefilling=] given [=this=], |input|, false, null, [=this=]'s [=LanguageModel/thinking effort=], |error|, and |stopProducing|.
 
     1. If |prefillSuccess| is true and |done| is not null, then perform |done|.
 
@@ -648,6 +723,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
   * a {{LanguageModelPrompt}} |input|,
   * a boolean |omitResponseConstraintInput|,
   * an object-or-null |responseConstraint|,
+  * a {{LanguageModelThinkingEffort}} |thinkingEffort|,
   * an algorithm-or-null |error| that takes [=error information=] and returns nothing, and
   * an algorithm-or-null |stopPrefilling| that takes no arguments and returns a boolean,
 
@@ -683,7 +759,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. In an [=implementation-defined=] manner, update the underlying model's internal state to include |messages|.
 
-     The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], and |model|'s [=LanguageModel/tools=] to guide how the state is updated.
+     The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |thinkingEffort|, |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], and |model|'s [=LanguageModel/tools=] to guide how the state is updated.
 
      The process must conform to the guidance given in [[#privacy]] and [[#security]].
 
@@ -704,6 +780,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   * a {{LanguageModel}} |model|,
   * an object-or-null |responseConstraint|,
+  * a {{LanguageModelThinkingEffort}} |thinkingEffort|,
   * an algorithm-or-null |chunkProduced| that takes a [=string=] or a {{LanguageModelMessageContent}} and returns nothing,
   * an algorithm-or-null |done| that takes no arguments and returns nothing,
   * an algorithm-or-null |error| that takes [=error information=] and returns nothing, and
@@ -715,21 +792,38 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. In an [=implementation-defined=] manner, subject to the following guidelines, begin the process of producing a response from the language model based on its current internal state.
 
-     The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], |model|'s [=LanguageModel/tools=], and |responseConstraint| to guide the model's behavior.
+     The process should use |model|'s [=LanguageModel/initial messages=], |model|'s [=LanguageModel/sampling mode=], |model|'s [=LanguageModel/top K=], |model|'s [=LanguageModel/temperature=], |thinkingEffort|, |model|'s [=LanguageModel/expected inputs=], |model|'s [=LanguageModel/expected outputs=], |model|'s [=LanguageModel/tools=], and |responseConstraint| to guide the model's behavior.
+
+     |thinkingEffort| acts as a relative compute and latency budget hint for intermediate reasoning before producing the final response: "{{LanguageModelThinkingEffort/none}}" skips dedicated intermediate reasoning, "{{LanguageModelThinkingEffort/low}}" requests a minimal reasoning budget, "{{LanguageModelThinkingEffort/medium}}" requests a moderate reasoning budget balancing depth and latency, and "{{LanguageModelThinkingEffort/high}}" requests the highest available reasoning budget.
 
      The prompting process must conform to the guidance given in [[#privacy]] and [[#security]].
 
      If |model|'s [=LanguageModel/tools=] is not [=list/is empty|empty=], the model may produce one or more tool calls based on the declared tools in |model|'s [=LanguageModel/tools=], in addition to or instead of text.
 
+  1. Let |expectedOutputTypes| be the result of [=get the expected content types=] given |model|'s [=LanguageModel/expected outputs=].
+
   1. While true:
 
-    1. Wait for the next chunk of response data (text or a tool call) to be produced, for the process to finish, or for the result of calling |stopProducing| to become true.
+    1. Wait for the next chunk of response data (text, a thought, or a tool call) to be produced, for the process to finish, or for the result of calling |stopProducing| to become true.
 
     1. If a text chunk is successfully produced:
 
       1. Let it be represented as a [=string=] |chunk|.
 
       1. If |chunkProduced| is not null, perform |chunkProduced| given |chunk|.
+
+    1. Otherwise, if a thought chunk is successfully produced:
+
+      1. If |expectedOutputTypes| [=list/contains=] "{{LanguageModelMessageType/thought}}":
+
+        1. Let it be represented as a [=string=] |thoughtChunk|.
+
+        1. Let |thoughtContent| be a {{LanguageModelMessageContent}} initialized with <span style="white-space: pre-wrap">«[
+            "{{LanguageModelMessageContent/type}}" → "{{LanguageModelMessageType/thought}}",
+            "{{LanguageModelMessageContent/value}}" → |thoughtChunk|
+          ]»</span>.
+
+        1. If |chunkProduced| is not null, perform |chunkProduced| given |thoughtContent|.
 
     1. Otherwise, if a tool call is successfully produced:
 
@@ -750,7 +844,7 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
     1. Otherwise, if the process has finished:
 
-      1. In an [=implementation-defined=] manner, update the underlying model's internal state and |model|'s [=LanguageModel/current context usage=] to include the generated response (both text and any tool calls).
+      1. In an [=implementation-defined=] manner, update the underlying model's internal state and |model|'s [=LanguageModel/current context usage=] to include the generated response (both text and any tool calls). The user agent should not include intermediate thoughts in the underlying model's internal state or in |model|'s [=LanguageModel/current context usage=].
 
       1. If |done| is not null, perform |done|.
 
@@ -886,6 +980,8 @@ The following are the [=event handlers=] (and their corresponding [=event handle
       1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/tool-call}}" and |message|["{{LanguageModelMessage/role}}"] is not "{{LanguageModelMessageRole/assistant}}", then throw a {{TypeError}}.
 
       1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/tool-response}}" and |message|["{{LanguageModelMessage/role}}"] is not "{{LanguageModelMessageRole/user}}", then throw a {{TypeError}}.
+
+      1. If |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/thought}}", then throw a {{TypeError}}.
 
       1. If |message|["{{LanguageModelMessage/role}}"] is "{{LanguageModelMessageRole/assistant}}" and |content|["{{LanguageModelMessageContent/type}}"] is "{{LanguageModelMessageType/image}}" or "{{LanguageModelMessageType/audio}}", then throw a "{{NotSupportedError}}" {{DOMException}}.
 
@@ -1040,6 +1136,7 @@ When prompting fails, the following possible reasons may be surfaced to the web 
         - [=LanguageModel/top K=] set to |model|'s [=LanguageModel/top K=].
         - [=LanguageModel/temperature=] set to |model|'s [=LanguageModel/temperature=].
         - [=LanguageModel/sampling mode=] set to |model|'s [=LanguageModel/sampling mode=].
+        - [=LanguageModel/thinking effort=] set to |model|'s [=LanguageModel/thinking effort=].
         - [=LanguageModel/expected inputs=] set to |model|'s [=LanguageModel/expected inputs=].
         - [=LanguageModel/expected outputs=] set to |model|'s [=LanguageModel/expected outputs=].
         - [=LanguageModel/tools=] set to |model|'s [=LanguageModel/tools=].
