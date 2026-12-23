@@ -712,7 +712,7 @@ if (status !== "unavailable") {
 }
 ```
 
-Per-call `thinkingEffort` overrides apply only to that turn, fail with a `NotSupportedError` if the requested tier is not currently available, and do not mutate `session.thinkingEffort`. `measureContextUsage()` ignores `thinkingEffort` because it measures input context usage only.
+Per-call `thinkingEffort` overrides apply only to that turn, fail with a `NotSupportedError` if the requested tier is not currently available, and do not mutate `session.thinkingEffort`.
 
 When `samplingMode` is combined with thinking mode, the session's sampling configuration applies across both reasoning and the final response. Reasoning models are typically tuned for `"balanced"` sampling, so user agents may log a console warning when thinking is enabled with a non-`"balanced"` sampling configuration.
 
@@ -745,8 +745,9 @@ Rather than exposing model-specific token counts, user agents map each `thinking
 *   **Explicit token budgets:** Model tokenizers and reasoning verbosity vary widely across models and generations, so hardcoded token counts would not generalize across user agents or model updates.
 *   **Context-window fractions:** Coupling reasoning depth to a percentage of the context window can scale poorly on larger windows and makes latency harder to reason about independently of conversation length.
 *   **Wall-clock time limits:** A fixed time cap gives predictable UI latency, but on-device hardware speeds vary by an order of magnitude across client devices (meaning the same timeout could produce deep reasoning on one device and almost none on another, and could introduce hardware-fingerprinting concerns). Categorical effort tiers are a practical cross-device compromise aligned with major model APIs.
+*   **Omitting `"none"`:** A `"low"` baseline (lowest available effort, omitting dedicated pre-reasoning when supported) avoids `"none"` special cases and suits always-reasoning models, but loses a zero-scratchpad guarantee and diverges from model APIs where `"low"` still reasons.
 
-_Open questions include: offering an `"auto"` effort level, designating thoughts via a separate field rather than `type: "thought"` to support non-text thoughts (e.g., images, audio, or [Tool use](#tool-use)), and how thinking interacts with `responseConstraint` and assistant `prefix` messages._
+_Open questions include: detecting whether a session supports per-prompt effort changes, calibrating tiers across models of differing size and capability, an `"auto"` effort level, non-text thoughts, and interactions with `responseConstraint` and `prefix` messages._
 
 ### Session persistence and cloning
 
