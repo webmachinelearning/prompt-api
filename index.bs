@@ -733,8 +733,6 @@ The following are the [=event handlers=] (and their corresponding [=event handle
   1. Let |measureUsage| be an algorithm step which takes argument |stopMeasuring|, and returns the result of [=measuring language model context usage=] given |messages|, and |stopMeasuring|.
 
   1. Return the result of [=measuring AI model input usage=] given [=this=], |options|, and |measureUsage|.
-
-  <p class="note">{{LanguageModelPromptOptions/thinkingEffort}} is ignored by {{LanguageModel/measureContextUsage()}}, as it only measures input context usage.</p>
 </div>
 
 <div algorithm>
