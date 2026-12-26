@@ -1127,7 +1127,7 @@ When prompting fails, the following possible reasons may be surfaced to the web 
 
   1. [=In parallel=]:
 
-    1. [=Queue a global task=] on the [=AI task source=] to perform the following steps:
+    1. [=Queue a global task=] on the [=AI task source=] given |global| to perform the following steps:
 
       1. If |abortedDuringOperation| is true, then return.
 
