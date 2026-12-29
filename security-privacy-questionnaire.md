@@ -35,7 +35,7 @@ Prompts can contain sensitive information, and responses can repeat it. The rule
 
 It is possible that the multimodal inputs support for this API could pass along metadata, such as image metadata, to the underlying language model. There are cases where this can be useful, so we're unsure whether requiring that the implementation strip such information is the right path.
 
-Thoughts can also include details that the final answer leaves out, such as parts of the instructions the model was given, or guesses about the user based on the input. A page could already ask the model for similar guesses, so we don't think thoughts give it a new way to learn about the user. Pages should treat them as untrusted model output, like the answer itself.
+Thoughts can also include details that the final answer leaves out, such as parts of the instructions the model was given, or guesses about the user based on the input. Pages should treat thoughts as untrusted model output, like the answer itself.
 
 > 06.  Do the features in your specification introduce state
 >      that persists across browsing sessions?
