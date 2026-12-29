@@ -3,18 +3,22 @@
 > 01.  What information does this feature expose,
 >      and for what purposes?
 
-This feature exposes two large categories of information:
+This feature exposes three large categories of information:
 
 - The implicit behavior of the underlying language model, in terms of what responses it provides to given inputs.
 
+- The model's intermediate reasoning ("thoughts"), if the page turns on thinking mode and asks for `"thought"` outputs. This lets the page show the model's reasoning to the user.
+
 - The availability information for various capabilities of the API, so that web developers know what capabilities are available in the current browser, and whether using them will require a download or the capability can be used readily.
 
-The privacy implications of both of these are discussed, in general terms, [in the _Writing Assistance APIs_ specification](https://webmachinelearning.github.io/writing-assistance-apis/#privacy), which was written to cover all APIs with similar concerns.
+The privacy implications of the model's behavior and of the availability information are discussed, in general terms, [in the _Writing Assistance APIs_ specification](https://webmachinelearning.github.io/writing-assistance-apis/#privacy), which was written to cover all APIs with similar concerns.
 
 > 02.  Do features in your specification expose the minimum amount of information
 >      necessary to implement the intended functionality?
 
 We believe so. It's possible that we could remove the exposure of the download status information. However, it would almost certainly be inferrable via timing side-channels. (I.e., if downloading a language model or fine-tuning is required, then the web developer can observe the creation of the `LanguageModel` object taking longer.)
+
+Thoughts are hidden by default. A page only receives them if it asks for them when it creates the session.
 
 > 03.  Do the features in your specification expose personal information,
 >      personally-identifiable information (PII), or information derived from
@@ -31,10 +35,14 @@ We do not deal with sensitive information.
 
 It is possible that the multimodal inputs support for this API could pass along metadata, such as image metadata, to the underlying language model. There are cases where this can be useful, so we're unsure whether requiring that the implementation strip such information is the right path.
 
+Thoughts can also include details that the final answer leaves out, such as parts of the page's instructions or guesses about the text it was given. They are generated from input the page already has, so we don't expect them to reveal anything new about the user. Pages should treat them as untrusted model output, like the answer itself.
+
 > 06.  Do the features in your specification introduce state
 >      that persists across browsing sessions?
 
 Yes. The downloading of language models, and any collateral necessary to support various options, persists across browsing sessions.
+
+Thoughts do not add to this. User agents should not keep them in the session's context after a response, and the API does not store them.
 
 > 07.  Do the features in your specification expose information about the
 >      underlying platform to origins?
@@ -86,7 +94,7 @@ Otherwise, we do not anticipate any differences.
 > 16.  Does this specification have both "Security Considerations" and "Privacy
 >      Considerations" sections?
 
-We don't yet have a specification, but when we do, we anticipate it delegating to the corresponding sections in _Writing Assistance APIs_:
+Yes. [The specification](https://webmachinelearning.github.io/prompt-api/#privacy) delegates to the corresponding sections in _Writing Assistance APIs_:
 
 * [Privacy considerations](https://webmachinelearning.github.io/writing-assistance-apis/#privacy)
 * [Security considerations](https://webmachinelearning.github.io/writing-assistance-apis/#security)
