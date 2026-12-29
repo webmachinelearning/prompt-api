@@ -3,15 +3,13 @@
 > 01.  What information does this feature expose,
 >      and for what purposes?
 
-This feature exposes three large categories of information:
+This feature exposes two large categories of information:
 
-- The implicit behavior of the underlying language model, in terms of what responses it provides to given inputs.
-
-- The model's intermediate reasoning ("thoughts"), if the page turns on thinking mode and asks for `"thought"` outputs. This lets the page show the model's reasoning to the user.
+- The implicit behavior of the underlying language model, in terms of what responses it provides to given inputs. Specific to the prompt API, this can include the model's intermediate reasoning ("thoughts"), if the page asks for it. Thoughts are discussed in question 5.
 
 - The availability information for various capabilities of the API, so that web developers know what capabilities are available in the current browser, and whether using them will require a download or the capability can be used readily.
 
-The privacy implications of the model's behavior and of the availability information are discussed, in general terms, [in the _Writing Assistance APIs_ specification](https://webmachinelearning.github.io/writing-assistance-apis/#privacy), which was written to cover all APIs with similar concerns. Thoughts are discussed in question 5.
+The privacy implications of both of these are discussed, in general terms, [in the _Writing Assistance APIs_ specification](https://webmachinelearning.github.io/writing-assistance-apis/#privacy), which was written to cover all APIs with similar concerns.
 
 > 02.  Do features in your specification expose the minimum amount of information
 >      necessary to implement the intended functionality?
@@ -42,14 +40,12 @@ Thoughts can also include details that the final answer leaves out, such as part
 
 Yes. The downloading of language models, and any collateral necessary to support various options, persists across browsing sessions.
 
-Thoughts do not add to this. The API defines no storage for them, and user agents should leave them out of the `LanguageModel` session's context after a response.
-
 > 07.  Do the features in your specification expose information about the
 >      underlying platform to origins?
 
 Possibly. If a browser does not bundle its own models, but instead uses the operating system's functionality, it is possible for a web developer to infer information about such operating system functionality.
 
-Which thinking effort levels are available, and how long responses take, can also reveal something about the model or the device. The [mitigations for availability information](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-availability) apply to the download status of each effort level when a page calls `availability()` or `create()`. They don't cover response times, or the error a page can get when it changes the effort during a session.
+The capabilities exposed through `availability()`, such as supported languages, input and output types, and thinking effort levels, can also reveal something about the model or the device. The _Writing Assistance APIs_ specification describes [mitigations for exposing their download status](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-availability). These don't cover how long responses take, or the error a page can get when it changes the thinking effort during a session.
 
 > 08.  Does this specification allow an origin to send data to the underlying
 >      platform?
@@ -120,7 +116,7 @@ The methods of the `LanguageModel` objects will start rejecting with `"InvalidSt
 
 > 20.  Does your spec define when and how new kinds of errors should be raised?
 
-Yes. [The specification](https://webmachinelearning.github.io/prompt-api/#language-model-errors) follows the model in the [_Writing Assistance APIs_](https://webmachinelearning.github.io/writing-assistance-apis/). This includes some well-specified and also implementation-defined errors that reveal the limitations of the model. For implementation-defined errors, the user agent can instead use an `"UnknownError"` `DOMException` if necessary to protect privacy or security. Separately, changing the thinking effort during a session can fail with a `"NotSupportedError"` `DOMException`.
+Yes. [The specification](https://webmachinelearning.github.io/prompt-api/#language-model-errors) follows the model in the [_Writing Assistance APIs_](https://webmachinelearning.github.io/writing-assistance-apis/). This includes some well-specified and also implementation-defined errors that reveal the limitations of the model. For implementation-defined errors, the user agent can instead use an `"UnknownError"` `DOMException` if necessary to protect privacy or security.
 
 > 21.  Does your feature allow sites to learn about the user's use of assistive technology?
 
