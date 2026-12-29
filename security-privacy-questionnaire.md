@@ -11,43 +11,45 @@ This feature exposes three large categories of information:
 
 - The availability information for various capabilities of the API, so that web developers know what capabilities are available in the current browser, and whether using them will require a download or the capability can be used readily.
 
-The privacy implications of the model's behavior and of the availability information are discussed, in general terms, [in the _Writing Assistance APIs_ specification](https://webmachinelearning.github.io/writing-assistance-apis/#privacy), which was written to cover all APIs with similar concerns.
+The privacy implications of the model's behavior and of the availability information are discussed, in general terms, [in the _Writing Assistance APIs_ specification](https://webmachinelearning.github.io/writing-assistance-apis/#privacy), which was written to cover all APIs with similar concerns. Thoughts are discussed in question 5.
 
 > 02.  Do features in your specification expose the minimum amount of information
 >      necessary to implement the intended functionality?
 
 We believe so. It's possible that we could remove the exposure of the download status information. However, it would almost certainly be inferrable via timing side-channels. (I.e., if downloading a language model or fine-tuning is required, then the web developer can observe the creation of the `LanguageModel` object taking longer.)
 
-Thoughts are hidden by default. A page only receives them if it asks for them when it creates the session.
+Thinking is off by default. When a page turns it on, it only receives thoughts if it also asks for them when it creates the session.
 
 > 03.  Do the features in your specification expose personal information,
 >      personally-identifiable information (PII), or information derived from
 >      either?
 
-No. Although it's imaginable that the backing language model could be fine-tuned on PII to give more accurate-to-this-user outputs, we intend to disallow this in the specification.
+Possibly. Prompts can contain personal information, and answers and thoughts can repeat it or make guesses about the user based on it. To avoid exposing personal information from other sites, implementations [must not](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-user-input) train or fine-tune models on user input, or store it for models to consult later.
 
 > 04.  How do the features in your specification deal with sensitive information?
 
-We do not deal with sensitive information.
+Prompts can contain sensitive information, and responses can repeat it. The rules on user input in question 3 apply.
 
 > 05.  Does data exposed by your specification carry related but distinct
 >     information that may not be obvious to users?
 
 It is possible that the multimodal inputs support for this API could pass along metadata, such as image metadata, to the underlying language model. There are cases where this can be useful, so we're unsure whether requiring that the implementation strip such information is the right path.
 
-Thoughts can also include details that the final answer leaves out, such as parts of the page's instructions or guesses about the text it was given. They are generated from input the page already has, so we don't expect them to reveal anything new about the user. Pages should treat them as untrusted model output, like the answer itself.
+Thoughts can also include details that the final answer leaves out, such as parts of the instructions the model was given, or guesses about the user based on the input. A page could already ask the model for similar guesses, so we don't think thoughts give it a new way to learn about the user. Pages should treat them as untrusted model output, like the answer itself.
 
 > 06.  Do the features in your specification introduce state
 >      that persists across browsing sessions?
 
 Yes. The downloading of language models, and any collateral necessary to support various options, persists across browsing sessions.
 
-Thoughts do not add to this. User agents should not keep them in the session's context after a response, and the API does not store them.
+Thoughts do not add to this. The API defines no storage for them, and user agents should leave them out of the `LanguageModel` session's context after a response.
 
 > 07.  Do the features in your specification expose information about the
 >      underlying platform to origins?
 
 Possibly. If a browser does not bundle its own models, but instead uses the operating system's functionality, it is possible for a web developer to infer information about such operating system functionality.
+
+Which thinking effort levels are available, and how long responses take, can also reveal something about the model or the device. The [mitigations for availability information](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-availability) apply to the download status of each effort level when a page calls `availability()` or `create()`. They don't cover response times, or the error a page can get when it changes the effort during a session.
 
 > 08.  Does this specification allow an origin to send data to the underlying
 >      platform?
@@ -80,7 +82,7 @@ None.
 > 14.  How does this specification distinguish between behavior in first-party and
 >      third-party contexts?
 
-We intend to use permissions policy to disallow the usage of these features by default in third-party (cross-origin) contexts. However, the top-level site can delegate to cross-origin iframes.
+We [use permissions policy](https://webmachinelearning.github.io/prompt-api/#permissions-policy) to disallow the usage of these features by default in third-party (cross-origin) contexts. However, the top-level site can delegate to cross-origin iframes.
 
 Otherwise, some of the possible [anti-fingerprinting mitigations](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-availability) involve partitioning information across sites, which is kind of like distinguishing between first- and third-party contexts.
 
@@ -118,7 +120,7 @@ The methods of the `LanguageModel` objects will start rejecting with `"InvalidSt
 
 > 20.  Does your spec define when and how new kinds of errors should be raised?
 
-We do not yet have a specification, but we anticipate that we will follow the model in the [_Writing Assistance APIs_](https://webmachinelearning.github.io/writing-assistance-apis/). This includes some well-specified and also implementation-defined errors that reveal the limitations of the model. The user agent can instead use an `"UnknownError"` `DOMException` if necessary to protect privacy or security.
+Yes. [The specification](https://webmachinelearning.github.io/prompt-api/#language-model-errors) follows the model in the [_Writing Assistance APIs_](https://webmachinelearning.github.io/writing-assistance-apis/). This includes some well-specified and also implementation-defined errors that reveal the limitations of the model. For implementation-defined errors, the user agent can instead use an `"UnknownError"` `DOMException` if necessary to protect privacy or security. Separately, changing the thinking effort during a session can fail with a `"NotSupportedError"` `DOMException`.
 
 > 21.  Does your feature allow sites to learn about the user's use of assistive technology?
 
