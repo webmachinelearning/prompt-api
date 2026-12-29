@@ -77,7 +77,7 @@ No.
 > 13.  What temporary identifiers do the features in this specification create or
 >      expose to the web?
 
-None.
+Only a `callId` for each tool call, so that a page can match the call with its response. It identifies the call, not the user.
 
 > 14.  How does this specification distinguish between behavior in first-party and
 >      third-party contexts?
@@ -110,9 +110,9 @@ No.
 >      (instead of getting destroyed) after navigation, and potentially gets reused
 >      on future navigations back to the document?
 
-Ideally, nothing special should happen. In particular, `LanguageModel` objects should still be usable without interruption after navigating back. We'll need to add web platform tests to confirm this, as it's easy to imagine implementation architectures in which keeping these objects alive while the `Document` is in the back/forward cache is difficult.
+Ideally, nothing special should happen. In particular, `LanguageModel` objects should still be usable without interruption after navigating back. There are no web platform tests for this yet. We should add them, as it's easy to imagine implementation architectures in which keeping these objects alive while the `Document` is in the back/forward cache is difficult.
 
-(For such implementations, failing to bfcache `Document`s with active `LanguageModel` objects would a simple way of being spec-compliant.)
+(For such implementations, failing to bfcache `Document`s with active `LanguageModel` objects would be a simple way of being spec-compliant.)
 
 > 19.  What happens when a document that uses your feature gets disconnected?
 
