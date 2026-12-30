@@ -945,6 +945,12 @@ The following are the [=event handlers=] (and their corresponding [=event handle
 
   1. [=list/For each=] |message| of |input|:
 
+    1. If |message|["{{LanguageModelMessage/prefix}}"] is true, then:
+
+      1. If |message|["{{LanguageModelMessage/role}}"] is not "{{LanguageModelMessageRole/assistant}}", then throw a "{{SyntaxError}}" {{DOMException}}.
+
+      1. If |message| is not the last item in |input|, then throw a "{{SyntaxError}}" {{DOMException}}.
+
     1. If |message|["{{LanguageModelMessage/content}}"] is a [=string=], then set |message| to <span style="white-space: pre-wrap">«[
         "{{LanguageModelMessage/role}}" → |message|["{{LanguageModelMessage/role}}"],
         "{{LanguageModelMessage/content}}" → «
@@ -955,12 +961,6 @@ The following are the [=event handlers=] (and their corresponding [=event handle
         »,
         "{{LanguageModelMessage/prefix}}" → |message|["{{LanguageModelMessage/prefix}}"]
       ]»</span>.
-
-    1. If |message|["{{LanguageModelMessage/prefix}}"] is true, then:
-
-      1. If |message|["{{LanguageModelMessage/role}}"] is not "{{LanguageModelMessageRole/assistant}}", then throw a "{{SyntaxError}}" {{DOMException}}.
-
-      1. If |message| is not the last item in |input|, then throw a "{{SyntaxError}}" {{DOMException}}.
 
     1. If |message|["{{LanguageModelMessage/role}}"] is "{{LanguageModelMessageRole/system}}", then:
 
