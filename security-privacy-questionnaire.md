@@ -5,7 +5,7 @@
 
 This feature exposes two large categories of information:
 
-- The implicit behavior of the underlying language model, in terms of what responses it provides to given inputs.
+- The implicit behavior of the underlying language model, in terms of what responses it provides to given inputs. Specific to the prompt API, this can include the model's intermediate reasoning ("thoughts"), if the page asks for it. Thoughts are discussed in question 5.
 
 - The availability information for various capabilities of the API, so that web developers know what capabilities are available in the current browser, and whether using them will require a download or the capability can be used readily.
 
@@ -16,20 +16,24 @@ The privacy implications of both of these are discussed, in general terms, [in t
 
 We believe so. It's possible that we could remove the exposure of the download status information. However, it would almost certainly be inferrable via timing side-channels. (I.e., if downloading a language model or fine-tuning is required, then the web developer can observe the creation of the `LanguageModel` object taking longer.)
 
+Thinking is off by default. When a page turns it on, it only receives thoughts if it also asks for them when it creates the session.
+
 > 03.  Do the features in your specification expose personal information,
 >      personally-identifiable information (PII), or information derived from
 >      either?
 
-No. Although it's imaginable that the backing language model could be fine-tuned on PII to give more accurate-to-this-user outputs, we intend to disallow this in the specification.
+Possibly. Prompts can contain personal information, and answers and thoughts can repeat it or make guesses about the user based on it. To avoid exposing personal information from other sites, implementations [must not](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-user-input) train or fine-tune models on user input, or store it for models to consult later.
 
 > 04.  How do the features in your specification deal with sensitive information?
 
-We do not deal with sensitive information.
+Prompts can contain sensitive information, and responses can repeat it. The rules on user input in question 3 apply.
 
 > 05.  Does data exposed by your specification carry related but distinct
 >     information that may not be obvious to users?
 
 It is possible that the multimodal inputs support for this API could pass along metadata, such as image metadata, to the underlying language model. There are cases where this can be useful, so we're unsure whether requiring that the implementation strip such information is the right path.
+
+Thoughts can also include details that the final answer leaves out, such as parts of the instructions the model was given, or guesses about the user based on the input. Pages should treat thoughts as untrusted model output, like the answer itself.
 
 > 06.  Do the features in your specification introduce state
 >      that persists across browsing sessions?
@@ -40,6 +44,8 @@ Yes. The downloading of language models, and any collateral necessary to support
 >      underlying platform to origins?
 
 Possibly. If a browser does not bundle its own models, but instead uses the operating system's functionality, it is possible for a web developer to infer information about such operating system functionality.
+
+The capabilities exposed through `availability()`, such as supported languages, input and output types, and thinking effort levels, can also reveal something about the model or the device. The _Writing Assistance APIs_ specification describes [mitigations for exposing their download status](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-availability). These don't cover how long responses take, or the error a page can get when it changes the thinking effort during a session.
 
 > 08.  Does this specification allow an origin to send data to the underlying
 >      platform?
@@ -67,12 +73,12 @@ No.
 > 13.  What temporary identifiers do the features in this specification create or
 >      expose to the web?
 
-None.
+Only a `callId` for each tool call, so that a page can match the call with its response. It identifies the call, not the user.
 
 > 14.  How does this specification distinguish between behavior in first-party and
 >      third-party contexts?
 
-We intend to use permissions policy to disallow the usage of these features by default in third-party (cross-origin) contexts. However, the top-level site can delegate to cross-origin iframes.
+We [use permissions policy](https://webmachinelearning.github.io/prompt-api/#permissions-policy) to disallow the usage of these features by default in third-party (cross-origin) contexts. However, the top-level site can delegate to cross-origin iframes.
 
 Otherwise, some of the possible [anti-fingerprinting mitigations](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-availability) involve partitioning information across sites, which is kind of like distinguishing between first- and third-party contexts.
 
@@ -86,7 +92,7 @@ Otherwise, we do not anticipate any differences.
 > 16.  Does this specification have both "Security Considerations" and "Privacy
 >      Considerations" sections?
 
-We don't yet have a specification, but when we do, we anticipate it delegating to the corresponding sections in _Writing Assistance APIs_:
+Yes. [The specification](https://webmachinelearning.github.io/prompt-api/#privacy) delegates to the corresponding sections in _Writing Assistance APIs_:
 
 * [Privacy considerations](https://webmachinelearning.github.io/writing-assistance-apis/#privacy)
 * [Security considerations](https://webmachinelearning.github.io/writing-assistance-apis/#security)
@@ -100,9 +106,9 @@ No.
 >      (instead of getting destroyed) after navigation, and potentially gets reused
 >      on future navigations back to the document?
 
-Ideally, nothing special should happen. In particular, `LanguageModel` objects should still be usable without interruption after navigating back. We'll need to add web platform tests to confirm this, as it's easy to imagine implementation architectures in which keeping these objects alive while the `Document` is in the back/forward cache is difficult.
+Ideally, nothing special should happen. In particular, `LanguageModel` objects should still be usable without interruption after navigating back. There are no web platform tests for this yet. We should add them, as it's easy to imagine implementation architectures in which keeping these objects alive while the `Document` is in the back/forward cache is difficult.
 
-(For such implementations, failing to bfcache `Document`s with active `LanguageModel` objects would a simple way of being spec-compliant.)
+(For such implementations, failing to bfcache `Document`s with active `LanguageModel` objects would be a simple way of being spec-compliant.)
 
 > 19.  What happens when a document that uses your feature gets disconnected?
 
@@ -110,7 +116,7 @@ The methods of the `LanguageModel` objects will start rejecting with `"InvalidSt
 
 > 20.  Does your spec define when and how new kinds of errors should be raised?
 
-We do not yet have a specification, but we anticipate that we will follow the model in the [_Writing Assistance APIs_](https://webmachinelearning.github.io/writing-assistance-apis/). This includes some well-specified and also implementation-defined errors that reveal the limitations of the model. The user agent can instead use an `"UnknownError"` `DOMException` if necessary to protect privacy or security.
+Yes. [The specification](https://webmachinelearning.github.io/prompt-api/#language-model-errors) follows the model in the [_Writing Assistance APIs_](https://webmachinelearning.github.io/writing-assistance-apis/). This includes some well-specified and also implementation-defined errors that reveal the limitations of the model. For implementation-defined errors, the user agent can instead use an `"UnknownError"` `DOMException` if necessary to protect privacy or security.
 
 > 21.  Does your feature allow sites to learn about the user's use of assistive technology?
 
