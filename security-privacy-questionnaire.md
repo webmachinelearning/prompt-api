@@ -22,7 +22,7 @@ Thinking is off by default. When a page turns it on, it only receives thoughts i
 >      personally-identifiable information (PII), or information derived from
 >      either?
 
-Possibly. Prompts can contain personal information, and answers and thoughts can repeat it or make guesses about the user based on it. To avoid exposing personal information from other sites, implementations [must not](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-user-input) train or fine-tune models on user input, or store it for models to consult later.
+Possibly. Prompts can contain personal information, and answers and thoughts can make guesses about the user based on it. To avoid exposing other personal information, implementations [must not](https://webmachinelearning.github.io/writing-assistance-apis/#privacy-user-input) train or fine-tune models on user input, or store it for models to consult later.
 
 > 04.  How do the features in your specification deal with sensitive information?
 
