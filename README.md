@@ -675,11 +675,11 @@ Error-handling behavior (only applicable in contexts where legacy parameters are
 
 ### Thinking mode
 
-Modern language models increasingly support **reasoning** (or "thinking mode"), generating an intermediate scratchpad of reasoning tokens before producing a final response. This significantly improves accuracy on math, logic, code generation, and multi-step planning, at the cost of higher latency and compute.
+Modern language models increasingly support **reasoning** (or "thinking mode"), generating an intermediate scratchpad of reasoning tokens before producing a final response. For end users, this yields noticeably more accurate answers on complex tasks like math, logic, code generation, and multi-step planning — and optionally lets pages show a collapsible "Thinking..." progress view — at the cost of extra wait time and battery on those turns.
 
-Developers can configure this reasoning process via the `thinkingEffort` option, enabling reasoning for complex tasks while tuning effort per turn to balance response quality, latency, and battery use.
+Developers can configure this reasoning process via the `thinkingEffort` option, enabling reasoning for complex tasks while keeping it off or lower on simpler turns to save latency and battery.
 
-The allowed values for `thinkingEffort` are relative compute and latency budget hints mapped by each user agent to its underlying model:
+The allowed values for `thinkingEffort` are relative effort levels mapped by each user agent to its underlying model and device capabilities, with per-level support exposed via `LanguageModel.availability()`:
 *   `"none"` (default): Skips dedicated intermediate reasoning so the model answers directly with the lowest latency.
 *   `"low"`: Minimal reasoning budget favoring speed and lower compute, suited for simple classification, formatting, or latency-sensitive tasks.
 *   `"medium"`: Balanced reasoning depth and latency, suited for everyday coding, planning, structured extraction, and tool use.
@@ -1109,6 +1109,8 @@ However, our understanding is that the session-based model can be more efficient
 ## Privacy and security considerations
 
 Please see [the _Writing Assistance APIs_ specification](https://webmachinelearning.github.io/writing-assistance-apis/#privacy), where we have centralized the normative privacy and security considerations that apply to all APIs of this type.
+
+Answers to the W3C Security and Privacy Questionnaire for this API (including thinking mode) are in [security-privacy-questionnaire.md](./security-privacy-questionnaire.md).
 
 ## Stakeholder feedback
 
